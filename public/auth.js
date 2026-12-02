@@ -69,12 +69,12 @@ export async function login(email, password) {
   return result;
 }
 export async function signupInitial(password) {
-  return callApi(`${config.supabaseUrl}/auth/v1/signup?redirect_to=${encodeURIComponent(location.origin + '/')}`, {
+  return callApi(`${config.supabaseUrl}/auth/v1/signup?redirect_to=${encodeURIComponent(location.origin + '/admin/')}`, {
     method: 'POST', body: { email: config.adminEmail, password }
   });
 }
 export async function requestPasswordReset() {
-  return callApi(`${config.supabaseUrl}/auth/v1/recover?redirect_to=${encodeURIComponent(location.origin + '/')}`, {
+  return callApi(`${config.supabaseUrl}/auth/v1/recover?redirect_to=${encodeURIComponent(location.origin + '/admin/')}`, {
     method: 'POST', body: { email: config.adminEmail }
   });
 }

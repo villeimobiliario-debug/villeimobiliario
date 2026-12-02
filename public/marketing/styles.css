@@ -341,7 +341,7 @@ svg{flex-shrink:0}
 .narrow-prose p{font-size:13px;color:#6b7d9a;line-height:1.9}
 .narrow-prose a{color:var(--brand);font-weight:800;text-decoration:underline}
 .legal-warning{border:1px solid #efdfba;background:#fffbf0;padding:15px;border-radius:9px;color:#896e33!important}
-[data-reveal]{opacity:0;transform:translateY(19px);transition:transform .8s var(--ease),opacity .8s var(--ease)}
+[data-reveal]{opacity:1;transform:none;transition:transform .8s var(--ease),opacity .8s var(--ease)}.js-ready [data-reveal]:not(.is-visible){opacity:0;transform:translateY(19px)}
 [data-reveal].is-visible{opacity:1;transform:translateY(0)}
 @keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-11px)}}
 @media(max-width:1180px){.hero-inner{gap:35px}.hero-copy h1{font-size:clamp(50px,5.4vw,75px)}.preview-content{padding:18px}.preview-stats>div{padding:11px}.showcase-layout,.digital-layout,.faq-layout,.split-benefit{gap:50px}.desktop-nav{gap:15px}.header-content{gap:25px}}

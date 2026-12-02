@@ -51,3 +51,11 @@ O site não contém checkout: pagamentos recorrentes são a etapa seguinte. Ao f
 
 ## IA imobiliária
 O gerador de descrições é uma integração separada. Para ativá-lo, a chave OPENAI_API_KEY precisa estar no ambiente seguro das Edge Functions Supabase.
+
+## Publicação contínua pela Cloudflare (GitHub Actions)
+
+O workflow `.github/workflows/deploy-cloudflare.yml` foi criado e pode ser executado com push na `main` ou manualmente em GitHub → Actions → Publicar VILLE na Cloudflare → Run workflow.
+
+**Pré-requisitos:** configure em GitHub → Settings → Secrets and variables → Actions os dois repository secrets `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID`. Crie um token restrito à conta e à edição do Worker VILLE (não envie valores em chat ou arquivos do repositório). O account ID está no painel Cloudflare. Sem esses secrets, a execução para na verificação de credenciais e não publica.
+
+O fluxo executa `npm test`, valida a sintaxe, publica por `cloudflare/wrangler-action@v4` com `wrangler deploy` e confere as rotas públicas importantes. O status real do deploy deve ser confirmado na execução do GitHub Actions e no painel Cloudflare; criar o workflow não é confirmação de publicação.

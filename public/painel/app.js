@@ -1177,6 +1177,53 @@ async function updateBrandingImage(field){
   throw err;
  }
 }
+function websitePublicLinkCard(published){
+ const wrap=el('section','site-public-link');
+ const lead=el('div','site-public-link-intro');
+ lead.append(el('strong','','Link do seu site'),el('p','','Copie o endereço para divulgar no WhatsApp, Instagram ou outras redes sociais.'));
+ const bar=el('div','site-public-link-bar');
+ const input=el('input','site-public-link-input');
+ input.type='url';input.readOnly=true;input.value=websiteUrl(false);
+ input.setAttribute('aria-label','Endereço público do site da imobiliária');
+ input.addEventListener('focus',()=>input.select());
+ const copy=el('button','primary site-public-link-copy','Copiar link');
+ copy.type='button';
+ const feedback=el('p','site-public-link-feedback');
+ feedback.setAttribute('role','status');feedback.setAttribute('aria-live','polite');
+ copy.addEventListener('click',async()=>{
+  let copied=false;
+  try{
+   if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(input.value);copied=true;}
+  }catch{}
+  if(!copied){
+   try{
+    input.focus();input.select();
+    copied=Boolean(document.execCommand?.('copy'));
+   }catch{}
+  }
+  if(copied){
+   copy.textContent='Copiado!';
+   feedback.textContent=published?'Link copiado. Já pode compartilhar!':'Link copiado. Publique seu site para que outras pessoas possam acessá-lo.';
+   feedback.classList.remove('is-error');
+  }else{
+   input.focus();input.select();
+   feedback.textContent='Não foi possível copiar automaticamente. Selecione e copie o endereço acima.';
+   feedback.classList.add('is-error');
+  }
+ });
+ bar.append(input,copy);
+ wrap.append(lead,bar);
+ if(published){
+  const note=el('p','site-public-link-note published','Seu site está publicado e pronto para receber visitantes.');
+  const open=el('a','site-public-link-open','Abrir site');
+  open.href=input.value;open.target='_blank';open.rel='noopener noreferrer';
+  wrap.append(note,open);
+ }else{
+  wrap.append(el('p','site-public-link-note','O endereço já está reservado, mas só ficará acessível para visitantes depois que você publicar seu site.'));
+ }
+ wrap.append(feedback);
+ return wrap;
+}
 function websiteAnalyticsWidget(){
  const wrap=el('section','website-analytics');
  const header=el('div','website-analytics-head'),intro=el('div');
@@ -1382,6 +1429,7 @@ function websiteScreen(){
  status.append(el('span','status'+(settings.is_published?' ok':''),settings.is_published?'Site publicado':'Site não publicado'));
  status.append(el('span','status',appState.data.properties.filter(x=>x.published&&x.status==='available').length+' imóveis visíveis'));
  div.append(status);
+ div.append(websitePublicLinkCard(Boolean(settings.is_published)));
  div.append(websiteAnalyticsWidget());
  const columns=el('div','site-columns'),left=panel('Personalização','Atualize as informações públicas do seu site.');
  const form=el('form','site-editor'),fields=[

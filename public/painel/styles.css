@@ -682,3 +682,21 @@ border:1px solid #e0e8f6;border-radius:13px;margin-bottom:18px;text-shadow:0 1px
 .property-ai-success{color:#21764c}
 .property-ai-error{color:#b33b40}
 @media(max-width:520px){.property-ai-tools{padding:13px}.property-ai-button{width:100%}.property-ai-included{font-size:9px}}
+
+
+/* Frente 4 — boas-vindas para a primeira imobiliária sem imóveis */
+.welcome-guide{margin:17px 0 21px;padding:22px;border:1px solid #dce8fa;border-radius:17px;background:linear-gradient(115deg,#f0f6ff,#fff);box-shadow:0 5px 16px #154b9b0b}
+.welcome-guide-intro .eyebrow{font-size:10px;font-weight:850;letter-spacing:1px;color:#3c6ab6}
+.welcome-guide-intro h3{font-size:20px;letter-spacing:-.6px;color:#1a3d75;margin:6px 0}
+.welcome-guide-intro p{font-size:12px;color:#8294ae;margin:0 0 20px}
+.welcome-guide-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px}
+.welcome-guide-step{display:flex;gap:12px;align-items:center;min-width:0;border:1px solid #dfe8f7;border-radius:12px;background:white;padding:16px 14px;text-align:left;transition:transform .2s,border-color .2s,box-shadow .2s}
+.welcome-guide-step:hover{transform:translateY(-2px);border-color:#a7c3ef;box-shadow:0 6px 18px #224e9015}
+.welcome-guide-number{display:grid;place-items:center;flex:0 0 34px;height:34px;border-radius:10px;background:#eaf2ff;color:#2d60b1;font-size:12px;font-weight:850}
+.welcome-guide-step-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:5px}
+.welcome-guide-step-copy strong{font-size:12px;color:#244471}
+.welcome-guide-step-copy small{font-size:10px;color:#879ab2;line-height:1.45}
+.welcome-guide-arrow{color:#4274bc}
+.welcome-guide-arrow svg{height:16px;width:16px}
+@media(max-width:1060px){.welcome-guide-actions{grid-template-columns:1fr}}
+@media(max-width:600px){.welcome-guide{padding:15px}.welcome-guide-intro h3{font-size:17px}.welcome-guide-step{padding:12px}}

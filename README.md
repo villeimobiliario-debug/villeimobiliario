@@ -1,4 +1,18 @@
-# VILLE Imobiliário — Painel administrativo inicial
+# VILLE Imobiliário — SaaS para gestão imobiliária
+
+## Frente 4 — Site comercial e cadastro self-service
+
+O site comercial do VILLE agora está em public/index.html. A administração original foi preservada em public/admin/index.html, com os scripts antigos inalterados. As imobiliárias continuam em /painel/ e suas vitrines em /vitrine/.
+
+Novas páginas: /funcionalidades/, /planos/, /cadastro/, /entrar/, /privacidade/ e /termos/. A nova camada comercial utiliza public/marketing/styles.css e public/marketing/app.js.
+
+O cadastro é concluído via Supabase Auth com e-mail confirmado, plano ativo e provisionamento transacional pelo RPC self_service_provision. Os preços são carregados de signup_catalog(), nunca inventados ou duplicados no frontend.
+
+A arquitetura, os testes de banco e as dependências para deploy estão documentados em docs/frente-4-site-oficial.md.
+
+**Publicação do novo site na Cloudflare ainda não confirmada.** Antes do lançamento público, adicionar URLs de confirmação e recuperação no Supabase Auth, revisar os textos legais e executar os testes de criação real de conta. O checkout automatizado permanece fora desta fase.
+
+## Histórico do módulo administrativo inicial
 
 Versão 0.1: login, criação do primeiro acesso, recuperação de senha e dashboard de leitura com dados do Supabase. As tabelas já existem no banco e têm RLS ativada.
 

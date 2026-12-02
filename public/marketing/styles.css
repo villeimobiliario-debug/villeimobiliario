@@ -29,11 +29,11 @@ svg{flex-shrink:0}
 .site-header.scrolled{box-shadow:0 11px 40px rgba(12,36,79,.09);background:rgba(255,255,255,.965);backdrop-filter:blur(16px)}
 .header-content{display:flex;align-items:center;height:100%;gap:42px}
 .brand{display:inline-flex;align-items:center;gap:11px;flex-shrink:0}
-.logo-symbol{position:relative;width:43px;height:43px;display:grid;place-items:center;background:var(--navy);color:#fff;border-radius:12px;font-size:26px;font-weight:900;letter-spacing:-3px;box-shadow:inset 0 -7px 12px rgba(14,53,157,.48)}
+.logo-symbol{position:relative;width:43px;height:43px;display:flex;align-items:center;justify-content:center;background:var(--navy);color:#fff;border-radius:12px;font-size:26px;font-weight:900;letter-spacing:-3px;box-shadow:inset 0 -7px 12px rgba(14,53,157,.48)}
 .logo-spark{color:var(--coral);font-size:26px;letter-spacing:0}
-.logo-word{display:flex;flex-direction:column;font-size:21px;font-weight:900;letter-spacing:-1.3px;color:var(--navy);line-height:1.04}
+.logo-word{display:block;font-size:21px;font-weight:900;letter-spacing:-1.3px;color:var(--navy);line-height:1.04}
 .logo-word>span{color:var(--coral)}
-.logo-word small{font-size:8px;font-weight:800;letter-spacing:2px;margin-top:4px;color:#61718d}
+.logo-word small{display:block;font-size:8px;font-weight:800;letter-spacing:2px;margin-top:4px;color:#61718d}
 .desktop-nav{display:flex;align-items:center;gap:27px;margin-left:auto}
 .desktop-nav a,.link-login{font-size:12px;font-weight:710;color:#51617e;transition:color .2s}
 .desktop-nav a:hover,.link-login:hover{color:var(--brand)}

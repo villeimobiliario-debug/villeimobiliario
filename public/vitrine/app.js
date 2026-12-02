@@ -16,6 +16,17 @@ const whatsapp=(number,message)=>{
  const n=String(number||'').replace(/\D/g,'');if(n.length<10||n.length>15)return '';
  return 'https://wa.me/'+((n.length===10||n.length===11)?'55'+n:n)+'?text='+encodeURIComponent(message);
 };
+// Mantém o contato associado à imobiliária e identifica o anúncio sem expor notas internas.
+const publicPropertyUrl=property=>location.origin+'/vitrine/?imobiliaria='+encodeURIComponent(slug)+'&imovel='+encodeURIComponent(property.id);
+const propertyContactMessage=property=>{
+ const locationText=[property.neighborhood,property.city].map(x=>String(x||'').trim()).filter(Boolean).join(', ');
+ return [
+  'Olá! Tenho interesse neste imóvel e gostaria de mais informações.',
+  'Imóvel: '+String(property.title||'Imóvel').trim(),
+  ...(locationText?['Localização: '+locationText]:[]),
+  'Link do imóvel: '+publicPropertyUrl(property)
+ ].join('\n');
+};
 const icon=(name)=>{const paths={
  home:'<path d="m3 10 9-7 9 7v10H3z"/><path d="M9 21v-7h6v7"/>',
  search:'<circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/>',
@@ -113,9 +124,16 @@ function render(data){
  const nav=$('nav','header-nav');nav.setAttribute('aria-label','Navegação principal');
  for(const [label,dest] of [['Início','#inicio'],['Imóveis','#imoveis'],['Sobre nós','#sobre']]){const a=$('a','',label);a.href=dest;nav.append(a);}
  const contactLink=whatsapp(site.whatsapp,'Olá! Gostaria de mais informações sobre os imóveis.');
- const call=$('a','contact-btn');call.innerHTML=icon('chat')+' Falar com corretor';call.href=contactLink||'#contato';
- if(contactLink){call.target='_blank';call.rel='noopener noreferrer';call.addEventListener('click',()=>trackEvent('whatsapp_click'));}
- headerIn.append(logoWrap,nav,call);header.append(headerIn);root.append(header);
+ headerIn.append(logoWrap,nav);
+ if(contactLink){
+  const call=$('a','contact-btn');
+  call.innerHTML=icon('chat')+' Fale conosco';
+  call.href=contactLink;call.target='_blank';call.rel='noopener noreferrer';
+  call.setAttribute('aria-label','Fale conosco pelo WhatsApp');
+  call.addEventListener('click',()=>trackEvent('whatsapp_click'));
+  headerIn.append(call);
+ }
+ header.append(headerIn);root.append(header);
  const hero=$('section','hero');hero.id='inicio';
  const banner=photoUrl(site.banner_path);
  if(banner){hero.classList.add('with-banner');hero.style.backgroundImage='url("'+banner+'")';}
@@ -258,14 +276,21 @@ function details(p,site){
  const meta=$('div','detail-meta');for(const [v,label] of [[p.bedrooms,'quartos'],[p.bathrooms,'banheiros'],[p.parking,'vagas'],[p.area,'m²']])if(Number(v)>0)meta.append($('span','',v+' '+label));
  body.append(meta,$('p','',p.description||'Fale com nossa equipe para conhecer mais detalhes.'));
  const bottom=$('div','modal-details-footer');bottom.append($('strong','',money(p.purpose==='rent'?p.price_rent:p.price_sale)));
- const msg='Olá! Tenho interesse no imóvel "'+p.title+'" e gostaria de mais informações.';
- const link=whatsapp(site.whatsapp,msg);if(link){const b=$('a','contact-btn');b.innerHTML=icon('chat')+' Falar sobre este imóvel';b.href=link;b.target='_blank';b.rel='noopener noreferrer';b.addEventListener('click',()=>trackEvent('whatsapp_click',p.id));bottom.append(b);}
+ const link=whatsapp(site.whatsapp,propertyContactMessage(p));
+ if(link){
+  const b=$('a','contact-btn','');
+  b.innerHTML=icon('chat')+' Entrar em contato pelo WhatsApp';
+  b.href=link;b.target='_blank';b.rel='noopener noreferrer';
+  b.setAttribute('aria-label','Consultar a imobiliária sobre '+p.title+' pelo WhatsApp');
+  b.addEventListener('click',()=>trackEvent('whatsapp_click',p.id));
+  bottom.append(b);
+ }
  body.append(bottom);
  const share=$('button','property-more','Copiar link deste imóvel');share.type='button';
  share.addEventListener('click',async()=>{
-  const url=new URL(location.href);url.searchParams.set('imovel',p.id);
-  try{await navigator.clipboard.writeText(url.toString());share.textContent='Link copiado!';}
-  catch{share.textContent='Link: '+url.toString();}
+  const url=publicPropertyUrl(p);
+  try{await navigator.clipboard.writeText(url);share.textContent='Link copiado!';}
+  catch{share.textContent='Link: '+url;}
  });
  body.append(share,inquiryForm(p,site));
  modal.append(body);overlay.append(modal);document.body.append(overlay);

@@ -1320,7 +1320,7 @@ function siteLivePreview(form,initialSettings){
  logoImg.alt='Logomarca da imobiliária';logoImg.hidden=true;logo.append(logoLetter,logoImg);
  const brand=el('div','site-live-brand'),brandName=el('strong','','Minha imobiliária');
  brand.append(brandName,el('small','','IMOBILIÁRIA'));
- const contact=el('span','site-live-contact','Falar com corretor');
+ const contact=el('span','site-live-contact','Fale conosco');
  nav.append(logo,brand,contact);
  const hero=el('div','site-live-hero'),bannerImg=el('img','site-live-banner-img');
  bannerImg.alt='Banner da imobiliária';bannerImg.hidden=true;
@@ -1392,7 +1392,8 @@ function siteLivePreview(form,initialSettings){
   greeting.textContent='BEM-VINDO À '+name.toLocaleUpperCase('pt-BR');
   headline.textContent=read('tagline')||'Encontre o imóvel ideal para você';
   aboutCopy.textContent=read('about_text')||'Apresente sua imobiliária e seus diferenciais.';
-  contact.textContent=read('whatsapp').replace(/\D/g,'').length>=10?'WhatsApp':'Falar com corretor';
+  contact.textContent='Fale conosco';
+  contact.hidden=read('whatsapp').replace(/\D/g,'').length<10;
   footDetails.textContent=[read('public_phone'),read('address_text'),read('instagram_url')?'Instagram':''].filter(Boolean).join(' • ')||'Seus contatos aparecerão aqui';
   warning.textContent=colorContrastWithWhite(primary)<4.5?'Escolha uma cor principal mais escura para manter o texto legível.':'';
  };

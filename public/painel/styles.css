@@ -654,3 +654,31 @@ border:1px solid #e0e8f6;border-radius:13px;margin-bottom:18px;text-shadow:0 1px
 .site-public-link-open{font-size:11px;font-weight:750;color:#2359a8;width:max-content;text-decoration:none}
 .site-public-link-open:hover{text-decoration:underline}
 @media(max-width:620px){.site-public-link{padding:16px}.site-public-link-bar{flex-direction:column}.site-public-link-input{width:100%;min-height:42px}.site-public-link-copy{width:100%;min-height:40px}}
+
+
+/* VILLE — Geração de descrição imobiliária por IA */
+.property-ai-tools{
+ grid-column:1/-1;
+ display:flex;flex-direction:column;align-items:stretch;gap:10px;
+ border:1px solid #dbe8f8;background:linear-gradient(110deg,#f5f9ff,#fff);
+ padding:16px 18px;border-radius:13px;margin-top:-2px;
+}
+.property-ai-head{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
+.property-ai-head>div{display:flex;flex-direction:column;gap:5px;min-width:0}
+.property-ai-head strong{font-size:13px;font-weight:800;color:#1a3e78}
+.property-ai-head small{font-size:11px;color:#7286a4;line-height:1.5}
+.property-ai-included{display:inline-flex;align-items:center;white-space:nowrap;border-radius:30px;background:#e9f5ee;color:#277652;padding:6px 9px;font-size:10px;font-weight:750}
+.property-ai-button{
+ display:inline-flex;justify-content:center;align-items:center;align-self:flex-start;
+ gap:9px;border-color:#afc9ee;color:#1554ac;font-size:12px;font-weight:800;
+ padding:11px 15px;min-height:40px;
+}
+.property-ai-button:hover:not(:disabled){background:#eaf2ff;border-color:#7fa9e6}
+.property-ai-button:disabled{opacity:.65;cursor:wait}
+.property-ai-button svg{width:16px;height:16px}
+.property-ai-hint{font-size:10px;color:#8b9bb1;line-height:1.6;margin:0}
+.property-ai-feedback{font-size:11px;color:#667b96;line-height:1.5}
+.property-ai-feedback:empty{display:none}
+.property-ai-success{color:#21764c}
+.property-ai-error{color:#b33b40}
+@media(max-width:520px){.property-ai-tools{padding:13px}.property-ai-button{width:100%}.property-ai-included{font-size:9px}}

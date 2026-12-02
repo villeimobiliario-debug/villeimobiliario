@@ -311,6 +311,42 @@ function currentSummary(){
  const upcoming=visits.filter(v=>v.status==='scheduled'&&new Date(v.scheduled_at)>=new Date()).length;
  return {available,active,upcoming};
 }
+
+function dashboardTrafficWidget(){
+ const card=el('section','dashboard-traffic-card');
+ const side=el('div','dashboard-traffic-side');
+ const icon=iconElement('website','dashboard-traffic-icon');
+ const text=el('div','dashboard-traffic-copy');
+ text.append(el('span','eyebrow','DESEMPENHO DO SITE'),el('h3','','Visitantes da sua imobiliária'),
+  el('p','','Visitantes estimados da vitrine nos últimos 30 dias.'));
+ side.append(icon,text);
+ const detail=el('div','dashboard-traffic-value');
+ const number=el('strong','','—'),legend=el('small','','Carregando estatísticas...');
+ detail.append(number,legend);
+ const go=el('button','secondary dashboard-traffic-action','Ver estatísticas');
+ go.type='button';go.addEventListener('click',()=>switchTo('website'));
+ card.append(side,detail,go);
+ queueMicrotask(async()=>{
+  try{
+   const summary=await request('/rest/v1/rpc/website_analytics_summary',{
+    method:'POST',data:{p_tenant_id:appState.tenant.id,p_period:'30d'}
+   });
+   if(!card.isConnected)return;
+   if(!summary||!Number.isFinite(Number(summary.unique_visitors)))throw Error('Sem dados');
+   number.textContent=new Intl.NumberFormat('pt-BR').format(Number(summary.unique_visitors));
+   legend.textContent='Visitantes estimados • últimos 30 dias';
+  }catch{
+   if(!card.isConnected)return;
+   number.textContent='—';
+   legend.textContent='Estatísticas temporariamente indisponíveis';
+   const retry=el('button','dashboard-traffic-retry','Tentar novamente');
+   retry.type='button';retry.addEventListener('click',()=>{card.replaceWith(dashboardTrafficWidget());});
+   detail.append(retry);
+  }
+ });
+ return card;
+}
+
 function dashboard(){
  const content=el('div','dashboard-page');
  const summary=currentSummary(),canManage=['owner','manager'].includes(appState.member.role);
@@ -355,6 +391,7 @@ function dashboard(){
   card.append(bottom);cards.append(card);
  }
  content.append(cards);
+ if(canManage)content.append(dashboardTrafficWidget());
  if(appState.subscription?.status==='trial'){
   const trial=el('div','trial-strip');
   trial.append(iconElement('clock','trial-icon'),el('span','', 'Seu período gratuito está em andamento. Termina em '+day(appState.subscription.trial_ends_at)+'.'));
@@ -1075,7 +1112,10 @@ async function selectImage(){
   const input=document.createElement('input');input.type='file';input.accept='image/jpeg,image/png,image/webp';
   input.style.position='fixed';input.style.opacity='0';input.style.pointerEvents='none';
   document.body.append(input);
-  input.addEventListener('change',()=>{const file=input.files?.[0]||null;input.remove();resolve(file);},{once:true});
+  let settled=false;
+  const finish=file=>{if(settled)return;settled=true;input.remove();resolve(file);};
+  input.addEventListener('change',()=>finish(input.files?.[0]||null),{once:true});
+  input.addEventListener('cancel',()=>finish(null),{once:true});
   input.click();
  });
 }
@@ -1121,13 +1161,20 @@ async function uploadImage(file,path,mode='property'){
  if(!response.ok){const err=await response.json().catch(()=>({}));throw Error(err.message||err.error||'Falha no upload.');}
 }
 async function updateBrandingImage(field){
- const file=await selectImage();if(!file)return;
+ const file=await selectImage();if(!file)return null;
  const ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[file.type];
- if(!ext){appState.feedback='Formato de imagem inválido.';renderSection();return;}
- await asyncOperation(async()=>{
-  const path=appState.tenant.id+'/branding/'+crypto.randomUUID()+'.'+ext;
-  await uploadImage(file,path,field==='banner_path'?'banner':'logo');await saveWebsite({[field]:path});
- },'Imagem atualizada. Visualize seu site para conferir.');
+ if(!ext)throw Error('Formato de imagem inválido. Use JPG, PNG ou WEBP.');
+ const path=appState.tenant.id+'/branding/'+crypto.randomUUID()+'.'+ext;
+ let uploaded=false;
+ try{
+  await uploadImage(file,path,field==='banner_path'?'banner':'logo');
+  uploaded=true;
+  await saveWebsite({[field]:path});
+  return path;
+ }catch(err){
+  if(uploaded)await request('/storage/v1/object/ville-public-media/'+path.split('/').map(encodeURIComponent).join('/'),{method:'DELETE'}).catch(()=>{});
+  throw err;
+ }
 }
 function websiteAnalyticsWidget(){
  const wrap=el('section','website-analytics');

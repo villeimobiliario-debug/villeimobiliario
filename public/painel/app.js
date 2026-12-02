@@ -15,6 +15,7 @@ const types={house:'Casa',apartment:'Apartamento',land:'Terreno',commercial:'Com
 // Ícones vetoriais locais: sem dependências externas, fontes ou novas permissões.
 const iconPaths={
  dashboard:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+ website:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3.5 3 3.5 15 0 18M12 3c-3.5 3-3.5 15 0 18"/>',
  properties:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7H9v7H4a1 1 0 0 1-1-1z"/>',
  contacts:'<circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M16 5.5a3 3 0 0 1 0 5M17 15a5 5 0 0 1 4 5"/>',
  leads:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
@@ -1401,7 +1402,7 @@ function websiteScreen(){
  form.append(g,feedback,save);
  const live=siteLivePreview(form,settings);
  const original=Object.fromEntries(fields.map(f=>[f.key,String(settings[f.key]??defaults[f.key]??'')]));
- const hasUnsaved=()=>fields.some(f=>String(form.elements.namedItem(f.key)?.value??'')!==original[f.key]);
+ const hasUnsaved=()=>!appState.data.website||fields.some(f=>String(form.elements.namedItem(f.key)?.value??'')!==original[f.key]);
  const syncDraft=()=>{
   live.sync();
   const dirty=hasUnsaved();live.setDirty(dirty);

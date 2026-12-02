@@ -48,9 +48,8 @@ async function imageRedirect(url){
 }
 async function sitemap(url){
  const items=await rpc('website_sitemap');
- if(!Array.isArray(items))return txt('Serviço temporariamente indisponível',503);
- const urls=new Set();
- for(const entry of items){
+ const urls=new Set(['/','/funcionalidades/','/planos/','/privacidade/','/termos/'].map(path=>url.origin+path));
+ for(const entry of Array.isArray(items)?items:[]){
   if(!slugPattern.test(entry.slug||''))continue;
   const base=url.origin+'/vitrine/?imobiliaria='+encodeURIComponent(entry.slug);
   urls.add(base);
@@ -118,7 +117,7 @@ export default{
   if(request.method!=='GET'&&request.method!=='HEAD')return env.ASSETS.fetch(request);
   if(url.pathname==='/sitemap.xml')return sitemap(url);
   if(url.pathname==='/robots.txt'){
-   return txt('User-agent: *\nDisallow: /painel/\nDisallow: /vitrine/?imobiliaria=*&preview=1\nAllow: /vitrine/\nSitemap: '+url.origin+'/sitemap.xml\n',200,'text/plain; charset=utf-8','public,max-age=3600');
+   return txt('User-agent: *\nDisallow: /admin/\nDisallow: /painel/\nDisallow: /entrar/\nDisallow: /cadastro/\nDisallow: /vitrine/?imobiliaria=*&preview=1\nAllow: /vitrine/\nSitemap: '+url.origin+'/sitemap.xml\n',200,'text/plain; charset=utf-8','public,max-age=3600');
   }
   if(url.pathname==='/vitrine/compartilhar-imagem')return imageRedirect(url);
   if(url.pathname==='/vitrine/'||url.pathname==='/vitrine')return storefrontHtml(request,env,url);

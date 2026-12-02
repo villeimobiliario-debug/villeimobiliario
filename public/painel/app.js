@@ -597,6 +597,64 @@ async function uploadPropertyPhotos(savedProperty,files,existingCount=0,onProgre
  return {uploaded,errors};
 }
 
+function propertyAiDescriptionControls(form,grid,isSaving){
+ const tools=el('section','property-ai-tools wide');
+ const header=el('div','property-ai-head'),intro=el('div');
+ intro.append(el('strong','','Descrição inteligente'),el('small','','Crie um texto atrativo a partir das características do imóvel.'));
+ const tag=el('span','property-ai-included','Incluso na assinatura');
+ header.append(intro,tag);
+ const button=el('button','secondary property-ai-button');
+ button.type='button';
+ const buttonLabel=el('span','','Gerar descrição com IA');
+ button.append(iconElement('sparkle'),buttonLabel);
+ const feedback=el('div','property-ai-feedback');
+ feedback.setAttribute('role','status');feedback.setAttribute('aria-live','polite');
+ const hint=el('p','property-ai-hint','Você poderá revisar e editar o texto antes de salvar. A IA não deve substituir a conferência das informações do imóvel.');
+ tools.append(header,button,hint,feedback);
+ const read=name=>String(form.elements.namedItem(name)?.value??'').trim();
+ const textarea=grid.querySelector('textarea[name="description"]');
+ let generating=false;
+ button.addEventListener('click',async()=>{
+  if(generating||isSaving())return;
+  const title=read('title'),city=read('city');
+  if(title.length<3||city.length<2){
+   feedback.replaceChildren(el('span','property-ai-error','Informe primeiro o título e a cidade do imóvel.'));
+   return;
+  }
+  if(textarea?.value.trim()&&!window.confirm('Deseja substituir a descrição atual por uma nova sugestão da IA?'))return;
+  const property={
+   title,city,
+   property_type:read('property_type'),purpose:read('purpose'),
+   neighborhood:read('neighborhood'),bedrooms:read('bedrooms'),
+   bathrooms:read('bathrooms'),parking_spaces:read('parking_spaces'),
+   area_m2:read('area_m2'),sale_price:read('sale_price'),
+   rental_price:read('rental_price')
+  };
+  generating=true;button.disabled=true;buttonLabel.textContent='Gerando descrição...';
+  button.setAttribute('aria-busy','true');
+  feedback.replaceChildren(el('span','','A IA está preparando uma sugestão para este imóvel...'));
+  try{
+   const result=await request('/functions/v1/property-description-ai',{
+    method:'POST',data:{tenant_id:appState.tenant.id,property}
+   });
+   if(!textarea||!tools.isConnected)return;
+   if(typeof result?.description!=='string'||result.description.trim().length<40)throw Error('Não recebemos uma descrição válida. Tente novamente.');
+   textarea.value=result.description.trim();
+   textarea.dispatchEvent(new Event('input',{bubbles:true}));
+   buttonLabel.textContent='Gerar outra versão';
+   feedback.replaceChildren(el('span','property-ai-success','Descrição gerada. Revise o texto e clique em Salvar para utilizá-la.'));
+   textarea.focus();
+  }catch(err){
+   if(!tools.isConnected)return;
+   feedback.replaceChildren(el('span','property-ai-error',err.message||'Falha ao gerar descrição. Tente novamente.'));
+  }finally{
+   generating=false;button.disabled=false;button.removeAttribute('aria-busy');
+   if(buttonLabel.textContent==='Gerando descrição...')buttonLabel.textContent='Gerar descrição com IA';
+  }
+ });
+ return tools;
+}
+
 function openForm(kind,row=null){
  if(kind==='properties'&&!['owner','manager'].includes(appState.member.role))return;
  if(kind==='leads'&&!appState.data.contacts.length){appState.feedback='Cadastre primeiro um cliente em Clientes e proprietários.';appState.section='contacts';renderSection();return;}
@@ -625,6 +683,7 @@ function openForm(kind,row=null){
   grid.append(inputField(field,value));
  }
  if(kind==='properties')photoSelector=propertyPhotoSelector(row);
+ if(kind==='properties')grid.append(propertyAiDescriptionControls(form,grid,()=>saving));
  const footer=el('div','dialog-footer'),cancel=el('button','secondary','Cancelar'),save=el('button','primary',row?'Salvar alterações':'Cadastrar');
  cancel.type='button';cancel.addEventListener('click',dismiss);save.type='submit';
  footer.append(cancel,save);form.append(grid);

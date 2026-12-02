@@ -1,0 +1,83 @@
+name: Publicar VILLE na Cloudflare
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "public/**"
+      - "src/**"
+      - "tests/**"
+      - "package.json"
+      - "wrangler.jsonc"
+      - ".github/workflows/deploy-cloudflare.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ville-production-worker
+  cancel-in-progress: false
+
+jobs:
+  validate-and-deploy:
+    name: Validar e publicar Worker VILLE
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Ler código do GitHub
+        uses: actions/checkout@v4
+
+      - name: Preparar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Executar testes do VILLE
+        run: npm test
+
+      - name: Validar JavaScript
+        run: |
+          node --check public/marketing/app.js
+          node --check public/painel/app.js
+          node --check public/app.js
+          node --check src/index.js
+
+      - name: Verificar configuração Cloudflare
+        env:
+          CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CF_API_TOKEN" ] || [ -z "$CF_ACCOUNT_ID" ]; then
+            echo "::error::Configure os secrets CLOUDFLARE_API_TOKEN e CLOUDFLARE_ACCOUNT_ID no GitHub antes de publicar."
+            exit 1
+          fi
+
+      - name: Publicar VILLE (Worker e assets)
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: "4"
+          command: deploy
+
+      - name: Confirmar conteúdo publicado
+        run: |
+          node - <<'NODE'
+          const base='https://villeimobiliario.villeimobiliario.workers.dev';
+          const checks=[
+            ['/', 'Mais VILLE.'],
+            ['/cadastro/', 'signup-form'],
+            ['/entrar/', 'login-form'],
+            ['/admin/', 'VILLE Imobiliário | Administração'],
+            ['/painel/', 'VILLE Imobiliário | Gestão']
+          ];
+          for (const [path,contains] of checks) {
+            const response=await fetch(base+path,{redirect:'follow'});
+            const html=await response.text();
+            if (!response.ok || !html.includes(contains)) {
+              throw new Error(`A rota ${path} não passou na validação (HTTP ${response.status}).`);
+            }
+            console.log(`OK ${path} (HTTP ${response.status})`);
+          }
+          NODE

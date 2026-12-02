@@ -104,7 +104,7 @@ svg{flex-shrink:0}
 .chart-heading strong,.preview-activity>strong{font-size:10px;color:#173153}
 .chart-heading small{font-size:8px;color:#9cabc1}
 .fake-bars{height:95px;display:flex;gap:10px;align-items:flex-end;margin:14px 0 0}
-.fake-bars span{display:block;flex:1;background:linear-gradient(180deg,#6998f2,#bed2f9);border-radius:3px 3px 0 0;min-width:3px}
+.fake-bars span{display:block;flex:1;background:linear-gradient(180deg,#6998f2,#bed2f9);border-radius:3px 3px 0 0;min-width:3px}.fake-bars span:nth-child(1){height:43%}.fake-bars span:nth-child(2){height:68%}.fake-bars span:nth-child(3){height:51%}.fake-bars span:nth-child(4){height:89%}.fake-bars span:nth-child(5){height:72%}.fake-bars span:nth-child(6){height:84%}.fake-bars span:nth-child(7){height:60%}
 .chart-footnote{font-size:7px;color:#aab7c9;margin-top:7px}
 .preview-activity{display:flex;flex-direction:column;gap:14px}
 .preview-activity>div{display:flex;align-items:center;gap:9px}

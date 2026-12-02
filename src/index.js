@@ -48,7 +48,7 @@ async function imageRedirect(url){
 }
 async function sitemap(url){
  const items=await rpc('website_sitemap');
- const urls=new Set(['/','/funcionalidades/','/planos/','/privacidade/','/termos/'].map(path=>url.origin+path));
+ const urls=new Set(['/','/funcionalidades/','/planos/'].map(path=>url.origin+path));
  for(const entry of Array.isArray(items)?items:[]){
   if(!slugPattern.test(entry.slug||''))continue;
   const base=url.origin+'/vitrine/?imobiliaria='+encodeURIComponent(entry.slug);

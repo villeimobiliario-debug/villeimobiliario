@@ -348,6 +348,32 @@ function dashboardTrafficWidget(){
  return card;
 }
 
+function firstAccessGuide(){
+ if(appState.data.properties.length||appState.data.website?.is_published)return null;
+ const section=el('section','welcome-guide');
+ const intro=el('div','welcome-guide-intro');
+ intro.append(el('span','eyebrow','SEU PRIMEIRO ACESSO'),el('h3','','Sua imobiliária já tem um espaço no VILLE.'),
+  el('p','','Comece com três ações simples para preparar sua operação.'));
+ section.append(intro);
+ const actions=el('div','welcome-guide-actions');
+ for(const [step,title,description,action] of [
+  ['01','Cadastrar primeiro imóvel','Adicione as características e fotos do imóvel.',()=>openForm('properties')],
+  ['02','Personalizar seu site','Escolha a marca, as cores e prepare sua vitrine.',()=>switchTo('website')],
+  ['03','Cadastrar um cliente','Organize seus primeiros contatos.',()=>openForm('contacts')]
+ ]){
+  const button=el('button','welcome-guide-step');
+  button.type='button';
+  button.append(el('span','welcome-guide-number',step));
+  const copy=el('span','welcome-guide-step-copy');
+  copy.append(el('strong','',title),el('small','',description));
+  button.append(copy,iconElement('arrow','welcome-guide-arrow'));
+  button.addEventListener('click',action);
+  actions.append(button);
+ }
+ section.append(actions);
+ return section;
+}
+
 function dashboard(){
  const content=el('div','dashboard-page');
  const summary=currentSummary(),canManage=['owner','manager'].includes(appState.member.role);
@@ -375,6 +401,7 @@ function dashboard(){
  orbit.append(el('span','hero-orbit-dot'),iconElement('sales','hero-orbit-icon'));
  artwork.append(orbit,heroTile);
  hero.append(heroCopy,artwork);content.append(hero);
+ if(canManage){const guide=firstAccessGuide();if(guide)content.append(guide);}
  const stats=[
   {label:'Imóveis cadastrados',value:appState.data.properties.length,foot:'Total no seu portfólio',icon:'properties',color:'blue'},
   {label:'Imóveis disponíveis',value:summary.available,foot:'Prontos para negociar',icon:'check',color:'teal'},

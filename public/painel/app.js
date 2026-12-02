@@ -439,7 +439,7 @@ function inputField(f,value){
  const input=document.createElement(f.kind==='select'?'select':f.kind==='textarea'?'textarea':'input');
  input.name=f.key;
  if(f.kind==='select'){for(const [v,t] of f.options){const option=el('option','',t);option.value=v;input.append(option);}}
- else if(f.kind==='textarea'){input.rows=3;}
+ else if(f.kind==='textarea'){input.rows=3;if(f.max)input.maxLength=f.max;}
  else {input.type=f.kind||'text';input.maxLength=f.max||250;}
  input.required=Boolean(f.required);
  if(f.placeholder)input.placeholder=f.placeholder;
@@ -1339,34 +1339,45 @@ function websiteScreen(){
  const form=el('form','site-editor'),fields=[
  {key:'site_name',label:'Nome da imobiliária',required:true,wide:true,max:100},
  {key:'tagline',label:'Frase principal do site',required:true,wide:true,max:140},
- {key:'about_text',label:'Sobre a imobiliária',kind:'textarea',wide:true},
+ {key:'about_text',label:'Sobre a imobiliária',kind:'textarea',wide:true,max:1500},
  {key:'primary_color',label:'Cor principal',kind:'color',required:true},
  {key:'accent_color',label:'Cor de destaque',kind:'color',required:true},
- {key:'whatsapp',label:'WhatsApp com DDD (somente números)',placeholder:'85999999999'},
- {key:'public_phone',label:'Telefone para exibição'},
- {key:'instagram_url',label:'Link do Instagram',wide:true},
- {key:'address_text',label:'Endereço comercial',wide:true}
+ {key:'whatsapp',label:'WhatsApp com DDD (somente números)',placeholder:'85999999999',max:20},
+ {key:'public_phone',label:'Telefone para exibição',max:30},
+ {key:'instagram_url',label:'Link do Instagram',wide:true,max:180},
+ {key:'address_text',label:'Endereço comercial',wide:true,max:260}
  ];
  const defaults={site_name:appState.tenant.name,tagline:'Encontre o imóvel ideal para você',primary_color:'#0E359D',accent_color:'#FF606A'};
  const g=el('div','form-grid');
  fields.forEach(f=>g.append(inputField(f,settings[f.key]??defaults[f.key]??'')));
- const colorPreview=el('div','site-color-preview');colorPreview.textContent='Veja como as cores combinam no seu site';
- const updateColorPreview=()=>{
-  const primary=g.querySelector('[name="primary_color"]')?.value||'#0E359D';
-  const accent=g.querySelector('[name="accent_color"]')?.value||'#FF606A';
-  colorPreview.style.background='linear-gradient(115deg,'+primary+','+accent+')';
+ const feedback=el('div'),save=el('button','primary','Salvar alterações');save.type='submit';
+ form.append(g,feedback,save);
+ const live=siteLivePreview(form,settings);
+ const original=Object.fromEntries(fields.map(f=>[f.key,String(settings[f.key]??defaults[f.key]??'')]));
+ const hasUnsaved=()=>fields.some(f=>String(form.elements.namedItem(f.key)?.value??'')!==original[f.key]);
+ const syncDraft=()=>{
+  live.sync();
+  const dirty=hasUnsaved();live.setDirty(dirty);
+  save.textContent=dirty?'Salvar alterações':'Personalizações salvas';
  };
- g.addEventListener('input',updateColorPreview);updateColorPreview();
- const feedback=el('div'),save=el('button','primary','Salvar personalizações');save.type='submit';
- form.append(g,colorPreview,feedback,save);
+ g.addEventListener('input',syncDraft);g.addEventListener('change',syncDraft);
+ syncDraft();
+ preview.addEventListener('click',e=>{
+  if(hasUnsaved()&&!window.confirm('Existem alterações ainda não salvas. A prévia completa mostrará a última versão salva. Continuar?'))e.preventDefault();
+ });
  form.addEventListener('submit',async e=>{
   e.preventDefault();save.disabled=true;feedback.replaceChildren();
   try{
    const values=Object.fromEntries(new FormData(form).entries());
    values.whatsapp=String(values.whatsapp||'').replace(/\D/g,'')||null;
    if(values.whatsapp&&!/^[0-9]{10,15}$/.test(values.whatsapp))throw Error('Informe um WhatsApp válido com DDD.');
-   for(const field of ['site_name','tagline','about_text','public_phone','instagram_url','address_text'])values[field]=values[field].trim()||null;
+   for(const field of ['site_name','tagline','about_text','public_phone','instagram_url','address_text'])values[field]=String(values[field]??'').trim();
+   for(const field of ['public_phone','instagram_url','address_text'])if(!values[field])values[field]=null;
    if(!values.site_name||!values.tagline)throw Error('Nome e frase principal são obrigatórios.');
+   // about_text no banco não pode ser NULL; limpar o campo significa string vazia.
+   if(values.about_text.length>1500)throw Error('O campo Sobre a imobiliária permite até 1.500 caracteres.');
+   if(values.instagram_url&&!/^https:\/\/(www\.)?instagram\.com\/[a-zA-Z0-9._/?=&-]{1,160}$/.test(values.instagram_url))
+    throw Error('Informe o endereço completo do Instagram, começando por https://instagram.com/.');
    if(values.primary_color.toLowerCase()===values.accent_color.toLowerCase())throw Error('Escolha cores diferentes para os elementos do site.');
    if(colorContrastWithWhite(values.primary_color)<4.5)throw Error('Escolha uma cor principal mais escura para manter os textos legíveis.');
    await saveWebsite(values);appState.feedback='Personalizações salvas com sucesso.';await reloadData();renderSection();
@@ -1374,24 +1385,46 @@ function websiteScreen(){
   finally{save.disabled=false;}
  });
  left.append(form);
- const right=el('div'),media=panel('Imagens do site','Envie imagens em JPG, PNG ou WEBP.');
+ const right=el('div','site-preview-column'),media=panel('Imagens do site','Envie imagens em JPG, PNG ou WEBP.');
  for(const [field,name] of [['logo_path','Logomarca'],['banner_path','Banner da página inicial']]){
   const row=el('div','site-media');
   const image=el('div','site-media-preview');
   if(settings[field]){const pic=el('img');pic.alt=name;image.append(pic);loadAgencyMedia(pic,settings[field]);}
   else image.append(el('span','','◈'));
   const label=el('div','site-media-label');
-  const hint=field==='logo_path'?'Recomendado: 700 × 700 px · máximo 7 MB':'Recomendado: 1620 × 600 px · máximo 7 MB';
+  const hint=field==='logo_path'?'Até 700 px no lado maior · máximo 7 MB':'Recomendado: 1620 × 600 px · máximo 7 MB';
   label.append(el('strong','',name),el('small','',settings[field]?'Imagem enviada':'Nenhuma imagem enviada'),el('span','site-media-hint',hint));
-  const button=el('button','secondary','Enviar');button.type='button';button.addEventListener('click',()=>updateBrandingImage(field));
+  const button=el('button','secondary','Enviar');button.type='button';
+  button.addEventListener('click',async()=>{
+   button.disabled=true;button.textContent='Enviando...';
+   try{
+    const path=await updateBrandingImage(field);
+    if(!path)return;
+    Object.assign(settings,appState.data.website);
+    image.replaceChildren();
+    const pic=el('img');pic.alt=name;image.append(pic);
+    queueMicrotask(()=>loadAgencyMedia(pic,path));
+    label.querySelector('small').textContent='Imagem enviada';
+    live.setImage(field,path);
+    feedback.replaceChildren(el('div','notice','Imagem atualizada. As edições de texto e cores foram preservadas.'));
+   }catch(err){feedback.replaceChildren(el('div','notice error',err.message));}
+   finally{button.disabled=false;button.textContent='Enviar';syncDraft();}
+  });
   row.append(image,label,button);media.append(row);
  }
  const publication=panel('Publicação','O visitante só vê o site quando estiver publicado.');
  publication.style.marginTop='17px';
  const pub=el('button',settings.is_published?'secondary':'primary',settings.is_published?'Despublicar site':'Publicar meu site');
- pub.type='button';pub.addEventListener('click',()=>publishWebsite(Boolean(settings.is_published)));publication.append(pub);
+ pub.type='button';pub.addEventListener('click',()=>{
+  if(hasUnsaved()){
+   feedback.replaceChildren(el('div','notice error','Salve suas alterações de textos e cores antes de publicar.'));
+   form.scrollIntoView({behavior:'smooth',block:'start'});
+   return;
+  }
+  publishWebsite(Boolean(appState.data.website?.is_published));
+ });publication.append(pub);
  publication.append(el('p','tip','Endereço de teste: '+websiteUrl(false)));
- right.append(media,publication);columns.append(left,right);div.append(columns);
+ right.append(live.element,media,publication);columns.append(left,right);div.append(columns);
  const listings=panel('Imóveis no site','Publique somente os imóveis que deseja mostrar ao público.');
  listings.style.marginTop='18px';
  listings.append(rowsTable(['Imóvel','Cidade','Disponibilidade','Vitrine','Ação'],appState.data.properties,p=>[

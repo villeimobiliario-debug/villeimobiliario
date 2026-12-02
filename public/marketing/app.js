@@ -2,6 +2,7 @@ import {config} from '../config.js';
 
 // VILLE Frente 4: UI sem frameworks e autenticação pela API oficial Supabase Auth.
 // Nunca armazenar senhas nem credenciais de serviço em storage, logs ou URLs.
+document.documentElement.classList.add('js-ready');
 const base=config.supabaseUrl;
 const apiKey=config.supabasePublishableKey;
 const tokenKey='ville_agency_session_v1';

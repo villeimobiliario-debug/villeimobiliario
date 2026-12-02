@@ -1205,6 +1205,118 @@ function websiteAnalyticsWidget(){
  queueMicrotask(load);
  return wrap;
 }
+
+function siteLivePreview(form,initialSettings){
+ const panelBox=el('section','site-live-panel');
+ const head=el('div','site-live-head');
+ const title=el('div');title.append(el('span','eyebrow','PRÉVIA AO VIVO'),el('h3','','Seu site em tempo real'));
+ const modes=el('div','site-live-modes');
+ const btnDesktop=el('button','site-live-mode active','Desktop'),btnMobile=el('button','site-live-mode','Celular');
+ btnDesktop.type=btnMobile.type='button';btnDesktop.setAttribute('aria-pressed','true');btnMobile.setAttribute('aria-pressed','false');
+ modes.append(btnDesktop,btnMobile);head.append(title,modes);
+ const hint=el('p','site-live-hint','As mudanças aparecem aqui enquanto você edita. Salve para aplicar ao site real.');
+ const windowBox=el('div','site-live-window');
+ const chrome=el('div','site-live-chrome');
+ chrome.append(el('span','site-live-dots','●  ●  ●'),el('span','','Prévia da vitrine'));
+ const screen=el('div','site-live-screen');
+ const nav=el('div','site-live-nav');
+ const logo=el('div','site-live-logo');
+ const logoLetter=el('span','site-live-logo-letter','V'),logoImg=el('img','site-live-logo-img');
+ logoImg.alt='Logomarca da imobiliária';logoImg.hidden=true;logo.append(logoLetter,logoImg);
+ const brand=el('div','site-live-brand'),brandName=el('strong','','Minha imobiliária');
+ brand.append(brandName,el('small','','IMOBILIÁRIA'));
+ const contact=el('span','site-live-contact','Falar com corretor');
+ nav.append(logo,brand,contact);
+ const hero=el('div','site-live-hero'),bannerImg=el('img','site-live-banner-img');
+ bannerImg.alt='Banner da imobiliária';bannerImg.hidden=true;
+ const heroCopy=el('div','site-live-hero-content');
+ const greeting=el('span','site-live-greeting','BEM-VINDO'),headline=el('strong','site-live-headline','Encontre o imóvel ideal');
+ heroCopy.append(greeting,headline,el('span','site-live-tag','O seu próximo capítulo começa aqui.'));
+ hero.append(bannerImg,heroCopy);
+ const search=el('div','site-live-search');
+ search.append(el('span','','Bairro, cidade ou imóvel'),el('span','site-live-search-btn','Buscar'));
+ const listing=el('div','site-live-listing');listing.append(el('strong','','Encontre seu novo imóvel'));
+ const published=appState.data.properties.filter(p=>p.published&&p.status==='available').slice(0,2);
+ if(!published.length)listing.append(el('div','site-live-empty','Seus imóveis publicados aparecerão aqui.'));
+ else{
+  const cards=el('div','site-live-properties');
+  for(const property of published){
+   const tile=el('div','site-live-property'),photo=el('div','site-live-property-photo');
+   const fallback=el('span','','⌂'),picture=el('img');picture.alt='Foto de '+property.title;picture.hidden=true;
+   picture.onload=()=>{picture.hidden=false;fallback.hidden=true;};
+   photo.append(fallback,picture);
+   const item=appState.data.property_images.filter(x=>x.property_id===property.id).sort((a,b)=>a.position-b.position)[0];
+   if(item)queueMicrotask(()=>loadAgencyMedia(picture,item.storage_path));
+   const info=el('div','site-live-property-copy');
+   info.append(el('small','',property.city||'Imóvel'),el('strong','',property.title));
+   const value=property.purpose==='rent'?property.rental_price_cents:property.sale_price_cents;
+   if(value!=null)info.append(el('b','',money(value)));
+   tile.append(photo,info);cards.append(tile);
+  }
+  listing.append(cards);
+ }
+ const about=el('div','site-live-about'),aboutCopy=el('p','','Conheça mais sobre nossa imobiliária');
+ about.append(el('strong','','Sobre nós'),aboutCopy);
+ const foot=el('div','site-live-footer'),footName=el('strong','','Minha imobiliária'),footDetails=el('span','','');
+ foot.append(footName,footDetails);
+ screen.append(nav,hero,search,listing,about,foot);windowBox.append(chrome,screen);
+ const status=el('div','site-live-status','Prévia ilustrativa'),warning=el('div','site-live-warning');
+ warning.setAttribute('role','status');
+ panelBox.append(head,hint,windowBox,status,warning);
+ const versions={logo_path:0,banner_path:0};
+ async function setImage(field,path){
+  const image=field==='logo_path'?logoImg:bannerImg;
+  const version=++versions[field];
+  image.hidden=true;image.removeAttribute('src');
+  if(field==='logo_path')logoLetter.hidden=false;
+  if(!path)return;
+  try{
+   const res=await request('/functions/v1/website-media',{
+    method:'POST',data:{slug:appState.tenant.slug,preview:true,paths:[path]}
+   });
+   const src=res?.urls?.[path];
+   if(!src||versions[field]!==version||!image.isConnected)return;
+   image.onload=()=>{
+    if(versions[field]!==version)return;
+    image.hidden=false;
+    if(field==='logo_path')logoLetter.hidden=true;
+   };
+   image.onerror=()=>{image.hidden=true;if(field==='logo_path')logoLetter.hidden=false;};
+   image.src=src;
+  }catch{}
+ }
+ const read=key=>String(form.elements.namedItem(key)?.value??'').trim();
+ const sync=()=>{
+  const name=read('site_name')||appState.tenant.name||'Sua imobiliária';
+  const primary=read('primary_color')||'#0E359D',accent=read('accent_color')||'#FF606A';
+  windowBox.style.setProperty('--live-primary',primary);
+  windowBox.style.setProperty('--live-accent',accent);
+  windowBox.style.setProperty('--live-accent-text',colorContrastWithWhite(accent)>=4.5?'#fff':'#18314f');
+  brandName.textContent=footName.textContent=name;
+  logoLetter.textContent=name.charAt(0).toLocaleUpperCase('pt-BR');
+  greeting.textContent='BEM-VINDO À '+name.toLocaleUpperCase('pt-BR');
+  headline.textContent=read('tagline')||'Encontre o imóvel ideal para você';
+  aboutCopy.textContent=read('about_text')||'Apresente sua imobiliária e seus diferenciais.';
+  contact.textContent=read('whatsapp').replace(/\D/g,'').length>=10?'WhatsApp':'Falar com corretor';
+  footDetails.textContent=[read('public_phone'),read('address_text'),read('instagram_url')?'Instagram':''].filter(Boolean).join(' • ')||'Seus contatos aparecerão aqui';
+  warning.textContent=colorContrastWithWhite(primary)<4.5?'Escolha uma cor principal mais escura para manter o texto legível.':'';
+ };
+ const setDirty=dirty=>{
+  status.textContent=dirty?'Alterações ainda não salvas':'Prévia atualizada com os dados salvos';
+  status.classList.toggle('is-dirty',dirty);
+ };
+ function showMobile(isMobile){
+  windowBox.classList.toggle('mobile-preview',isMobile);
+  btnDesktop.classList.toggle('active',!isMobile);btnMobile.classList.toggle('active',isMobile);
+  btnDesktop.setAttribute('aria-pressed',String(!isMobile));
+  btnMobile.setAttribute('aria-pressed',String(isMobile));
+ }
+ btnDesktop.addEventListener('click',()=>showMobile(false));
+ btnMobile.addEventListener('click',()=>showMobile(true));
+ queueMicrotask(()=>{setImage('logo_path',initialSettings.logo_path);setImage('banner_path',initialSettings.banner_path);});
+ return {element:panelBox,sync,setDirty,setImage};
+}
+
 function websiteScreen(){
  const div=el('div'),settings=appState.data.website||{},canEdit=['owner','manager'].includes(appState.member.role);
  div.append(sectionHeading('Meu Site','Personalize sua vitrine e escolha quais imóveis exibir.'));

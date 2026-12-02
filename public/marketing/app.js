@@ -174,7 +174,11 @@ function renderSignupOptions(plans,trial,selected){
 function signupStage(user){
  const form=$('#signup-form');if(!form)return;
  const password=$('[data-password-field]'),email=form.elements.namedItem('email');
- if(password)password.hidden=true;
+ if(password){
+  password.hidden=true;
+  const passwordInput=password.querySelector('input[name="password"]');
+  if(passwordInput){passwordInput.required=false;passwordInput.disabled=true;passwordInput.value='';}
+ }
  if(email){email.value=user.email||email.value;email.readOnly=true;}
  $('[data-auth-stage]').textContent='Passo 2 de 2';
  $('[data-signup-title]').textContent='Finalize sua imobiliária.';
@@ -251,7 +255,7 @@ async function initSignup(){
      return;
     }
    }
-   if(authenticated.email?.toLowerCase()!==address)throw Error('O e-mail confirmado não corresponde ao e-mail do cadastro. Atualize a página e revise sua conta.');
+   if(authenticated.email?.toLowerCase()!==address)throw Error('O e-mail confirmado não corresponde ao cadastro. Utilize sua conta atual ou entre com o endereço correto.');
    const token=await accessToken();
    const tenant=await request('/rest/v1/rpc/self_service_provision',{
     p_name:company,p_contact_name:contact,p_phone:phone,p_slug:companySlug,p_plan_id:plan_id

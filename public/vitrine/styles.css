@@ -25,3 +25,17 @@
 .catalog-pagination{display:flex;align-items:center;justify-content:center;gap:14px;
 margin-top:30px;font-size:12px;font-weight:750;color:#73829a;flex-wrap:wrap}
 .catalog-pagination button:disabled{opacity:.4;cursor:not-allowed}
+
+
+/* Atendimento no WhatsApp: botão legível no cabeçalho e no anúncio */
+.modal-details-footer .contact-btn{
+ max-width:100%;white-space:normal;text-align:center;line-height:1.4;
+}
+@media(max-width:490px){
+ .header .contact-btn{
+  font-size:10px;gap:6px;padding:10px 9px;line-height:1.2;text-align:center;
+  white-space:nowrap;flex-shrink:0;
+ }
+ .header .contact-btn svg{width:16px;height:16px;flex-shrink:0}
+ .modal-details-footer .contact-btn{width:100%;padding:13px 10px;font-size:11px}
+}

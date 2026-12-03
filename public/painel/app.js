@@ -746,12 +746,22 @@ function openForm(kind,row=null){
  const overlay=el('div','overlay'),dialog=el('div','dialog');
  dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');
  const h=el('header'),headline=el('div');
- headline.append(el('h2','',(row?'Editar ':'Cadastrar ')+labels[kind]),el('p','helper','Informações disponíveis somente para esta imobiliária.'));
+ const heading=el('h2','',(row?'Editar ':'Cadastrar ')+labels[kind]);
+ heading.id='agency-editor-heading';
+ dialog.setAttribute('aria-labelledby',heading.id);
+ headline.append(heading,el('p','helper','Informações disponíveis somente para esta imobiliária.'));
  const close=el('button','close','×');close.setAttribute('aria-label','Fechar');close.type='button';
  let saving=false;
  let photoSelector=null;
- const dismiss=()=>{if(saving)return;photoSelector?.dispose();overlay.remove();};
- close.addEventListener('click',dismiss);
+ let hasUnsavedChanges=()=>false;
+ const previousFocus=document.activeElement;
+ const dismiss=(force=false)=>{
+  if(saving&&!force)return;
+  if(!force&&hasUnsavedChanges()&&!window.confirm('Existem alterações não salvas. Deseja sair sem salvar?'))return;
+  photoSelector?.dispose();overlay.remove();
+  if(previousFocus?.isConnected)previousFocus.focus();
+ };
+ close.addEventListener('click',()=>dismiss());
  h.append(headline,close);dialog.append(h);
  const form=el('form'),grid=el('div','form-grid'),errors=el('div');
  const fields=schema(kind,row),defaults={property_type:'house',purpose:'sale',status:kind==='properties'?'available':'scheduled',
@@ -770,7 +780,20 @@ function openForm(kind,row=null){
  footer.append(cancel,save);form.append(grid);
  if(photoSelector)form.append(photoSelector.node);
  form.append(errors,footer);dialog.append(form);overlay.append(dialog);
- overlay.addEventListener('click',e=>{if(e.target===overlay)dismiss();});document.body.append(overlay);
+ const initialValues=JSON.stringify([...new FormData(form).entries()]);
+ hasUnsavedChanges=()=>JSON.stringify([...new FormData(form).entries()])!==initialValues||
+  Boolean(photoSelector?.selected().length);
+ overlay.addEventListener('click',e=>{if(e.target===overlay)dismiss();});
+ overlay.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){e.preventDefault();dismiss();return;}
+  if(e.key!=='Tab')return;
+  const focusable=[...dialog.querySelectorAll('button:not(:disabled),a[href],input:not(:disabled),select:not(:disabled),textarea:not(:disabled)')]
+   .filter(node=>node.getClientRects().length>0);
+  if(!focusable.length)return;
+  if(e.shiftKey&&document.activeElement===focusable[0]){e.preventDefault();focusable[focusable.length-1].focus();}
+  else if(!e.shiftKey&&document.activeElement===focusable[focusable.length-1]){e.preventDefault();focusable[0].focus();}
+ });
+ document.body.append(overlay);
  form.addEventListener('submit',async e=>{
   e.preventDefault();if(saving)return;
   saving=true;save.disabled=true;cancel.disabled=true;close.disabled=true;save.textContent='Salvando...';errors.replaceChildren();
@@ -798,7 +821,7 @@ function openForm(kind,row=null){
      photoSelector.setMessage(progress);save.textContent='Enviando fotos...';
     });
    }
-   saving=false;dismiss();
+   saving=false;dismiss(true);
    appState.feedback=labels[kind][0].toUpperCase()+labels[kind].slice(1)+(row?' atualizado':' cadastrado')+' com sucesso.';
    if(photoReport.uploaded)appState.feedback+=' '+photoReport.uploaded+' foto(s) adicionada(s).';
    if(photoReport.errors.length)appState.feedback+=' '+photoReport.errors.length+

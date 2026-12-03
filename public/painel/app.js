@@ -904,28 +904,40 @@ function dialogForm(title,fields,saveLabel,onSave,description=''){
  const overlay=el('div','overlay'),dialog=el('div','dialog');
  dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');
  const h=el('header'),intro=el('div');
- intro.append(el('h2','',title),el('p','helper',description));
+ const heading=el('h2','',title);heading.id='agency-action-dialog-heading';
+ dialog.setAttribute('aria-labelledby',heading.id);
+ intro.append(heading,el('p','helper',description));
  const close=el('button','close','×');close.type='button';
- const dismiss=()=>overlay.remove();
- close.addEventListener('click',dismiss);h.append(intro,close);dialog.append(h);
+ const previousFocus=document.activeElement;
+ let saving=false,hasUnsavedChanges=()=>false;
+ const dismiss=(force=false)=>{
+  if(saving&&!force)return;
+  if(!force&&hasUnsavedChanges()&&!window.confirm('Há informações não salvas neste formulário. Deseja descartar?'))return;
+  overlay.remove();
+  if(previousFocus?.isConnected)previousFocus.focus();
+ };
+ close.addEventListener('click',()=>dismiss());h.append(intro,close);dialog.append(h);
  const form=el('form'),grid=el('div','form-grid'),feedback=el('div');
  for(const f of fields)grid.append(inputField(f,f.value??''));
  const bottom=el('div','dialog-footer'),cancel=el('button','secondary','Cancelar'),submit=el('button','primary',saveLabel);
- cancel.type='button';cancel.addEventListener('click',dismiss);submit.type='submit';
+ cancel.type='button';cancel.addEventListener('click',()=>dismiss());submit.type='submit';
  bottom.append(cancel,submit);form.append(grid,feedback,bottom);dialog.append(form);
+ const initialValues=JSON.stringify([...new FormData(form).entries()]);
+ hasUnsavedChanges=()=>JSON.stringify([...new FormData(form).entries()])!==initialValues;
  overlay.append(dialog);document.body.append(overlay);
  overlay.addEventListener('click',e=>{if(e.target===overlay)dismiss();});
+ overlay.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();dismiss();}});
  form.addEventListener('submit',async e=>{
-  e.preventDefault();
-  submit.disabled=true;feedback.replaceChildren();
+  e.preventDefault();if(saving)return;
+  saving=true;submit.disabled=true;cancel.disabled=true;close.disabled=true;feedback.replaceChildren();
   try{
    await onSave(Object.fromEntries(new FormData(form).entries()),grid);
-   dismiss();
+   saving=false;dismiss(true);
    try{await reloadData();appState.feedback='Operação concluída e registrada com sucesso.';}
    catch{appState.feedback='Operação salva. Não foi possível atualizar a lista agora.';}
    renderSection();
   }catch(err){feedback.replaceChildren(el('p','notice error',err.message));}
-  finally{submit.disabled=false;}
+  finally{saving=false;submit.disabled=false;cancel.disabled=false;close.disabled=false;}
  });
  grid.querySelector('input,select,textarea')?.focus();
 }

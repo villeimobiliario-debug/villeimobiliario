@@ -103,14 +103,17 @@ function refreshAgencySession(){
  }
  return sessionRefreshPromise;
 }
+async function agencyAccessToken(){
+ if(!appState.session?.access_token)throw Error('Entre com seu e-mail e senha.');
+ if(Date.now()>=(appState.session.expires_at||0)-60000)await refreshAgencySession();
+ return appState.session.access_token;
+}
 async function request(url,{method='GET',data,auth=true,prefer,retried=false}={}){
  const h={'apikey':config.supabasePublishableKey};
  if(data!==undefined)h['Content-Type']='application/json';
  let usedToken='';
  if(auth){
-  if(!appState.session?.access_token)throw Error('Entre com seu e-mail e senha.');
-  if(Date.now()>=(appState.session.expires_at||0)-60000)await refreshAgencySession();
-  usedToken=appState.session.access_token;
+  usedToken=await agencyAccessToken();
   h.Authorization='Bearer '+usedToken;
  }
  if(prefer)h.Prefer=prefer;
@@ -1171,7 +1174,7 @@ function openDocumentDialog(){
    const path=appState.tenant.id+'/'+crypto.randomUUID()+'-'+picked.name.replace(/[^a-zA-Z0-9._-]/g,'_').slice(-100);
    const url=config.supabaseUrl+'/storage/v1/object/ville-agency-docs/'+path.split('/').map(encodeURIComponent).join('/');
    const response=await fetch(url,{method:'POST',headers:{
-    apikey:config.supabasePublishableKey,Authorization:'Bearer '+appState.session.access_token,
+    apikey:config.supabasePublishableKey,Authorization:'Bearer '+await agencyAccessToken(),
     'Content-Type':picked.type,'x-upsert':'false'},body:picked});
    if(!response.ok){const result=await response.json().catch(()=>({}));throw Error(result.message||result.error||'Não foi possível enviar o arquivo.');}
    try{
@@ -1337,7 +1340,7 @@ async function uploadImage(file,path,mode='property'){
  if(!['image/jpeg','image/png','image/webp'].includes(file.type))throw Error('Formato inválido. Use JPG, PNG ou WEBP.');
  file=await prepareImage(file,mode);
  const url=config.supabaseUrl+'/storage/v1/object/ville-public-media/'+path.split('/').map(encodeURIComponent).join('/');
- const response=await fetch(url,{method:'POST',headers:{apikey:config.supabasePublishableKey,Authorization:'Bearer '+appState.session.access_token,
+ const response=await fetch(url,{method:'POST',headers:{apikey:config.supabasePublishableKey,Authorization:'Bearer '+await agencyAccessToken(),
   'Content-Type':file.type,'x-upsert':'false'},body:file});
  if(!response.ok){const err=await response.json().catch(()=>({}));throw Error(err.message||err.error||'Falha no upload.');}
 }

@@ -1,7 +1,7 @@
 import {config} from '../config.js';
 const root=document.querySelector('#app');
 const tokenKey='ville_agency_session_v1';
-const appState={session:null,user:null,member:null,tenant:null,subscription:null,section:'dashboard',data:{properties:[],contacts:[],leads:[],visits:[],rental_contracts:[],rent_charges:[],owner_payouts:[],finance_entries:[],property_events:[],documents:[],property_sales:[],staff:[],website:null,property_images:[]},feedback:''};
+const appState={session:null,user:null,member:null,tenant:null,subscription:null,section:'dashboard',dataTruncated:[],data:{properties:[],contacts:[],leads:[],visits:[],rental_contracts:[],rent_charges:[],owner_payouts:[],finance_entries:[],property_events:[],documents:[],property_sales:[],staff:[],website:null,property_images:[]},feedback:''};
 const navigation=[
  ['dashboard','Visão geral'],['properties','Imóveis'],['contacts','Clientes e proprietários'],
  ['leads','CRM de interessados'],['visits','Agenda de visitas'],['sales','Vendas e comissões'],['rentals','Locações e contratos'],
@@ -82,24 +82,52 @@ const toCents=(v,optional=false)=>{
 };
 function saveSession(v){appState.session=v;if(v)sessionStorage.setItem(tokenKey,JSON.stringify(v));else sessionStorage.removeItem(tokenKey);}
 try{appState.session=JSON.parse(sessionStorage.getItem(tokenKey)||'null');}catch{saveSession(null);}
-async function request(url,{method='GET',data,auth=true,prefer}={}){
+
+// Apenas uma renovação de token por vez: evita invalidação de refresh tokens
+// quando muitos módulos carregam simultaneamente.
+let sessionRefreshPromise=null;
+function refreshAgencySession(){
+ if(!sessionRefreshPromise){
+  const refreshToken=appState.session?.refresh_token;
+  if(!refreshToken){saveSession(null);return Promise.reject(Error('Sua sessão expirou. Entre novamente.'));}
+  sessionRefreshPromise=request('/auth/v1/token?grant_type=refresh_token',{
+   method:'POST',data:{refresh_token:refreshToken},auth:false
+  }).then(result=>{
+   if(!result?.access_token||!result?.refresh_token)throw Error('Sessão não renovada.');
+   saveSession({access_token:result.access_token,refresh_token:result.refresh_token,
+    expires_at:Date.now()+Number(result.expires_in||3600)*1000});
+  }).catch(()=>{
+   saveSession(null);
+   throw Error('Sua sessão expirou. Entre novamente.');
+  }).finally(()=>{sessionRefreshPromise=null;});
+ }
+ return sessionRefreshPromise;
+}
+async function request(url,{method='GET',data,auth=true,prefer,retried=false}={}){
  const h={'apikey':config.supabasePublishableKey};
  if(data!==undefined)h['Content-Type']='application/json';
+ let usedToken='';
  if(auth){
   if(!appState.session?.access_token)throw Error('Entre com seu e-mail e senha.');
-  if(Date.now()>=(appState.session.expires_at||0)-60000){
-    const body={refresh_token:appState.session.refresh_token};
-    const refreshed=await request('/auth/v1/token?grant_type=refresh_token',{method:'POST',data:body,auth:false});
-    saveSession({access_token:refreshed.access_token,refresh_token:refreshed.refresh_token,
-      expires_at:Date.now()+Number(refreshed.expires_in||3600)*1000});
-  }
-  h.Authorization='Bearer '+appState.session.access_token;
+  if(Date.now()>=(appState.session.expires_at||0)-60000)await refreshAgencySession();
+  usedToken=appState.session.access_token;
+  h.Authorization='Bearer '+usedToken;
  }
  if(prefer)h.Prefer=prefer;
- const res=await fetch(config.supabaseUrl+url,{method,headers:h,body:data===undefined?undefined:JSON.stringify(data),cache:'no-store'});
+ const res=await fetch(config.supabaseUrl+url,{
+  method,headers:h,body:data===undefined?undefined:JSON.stringify(data),cache:'no-store'
+ });
  let result;const raw=await res.text();
  try{result=raw?JSON.parse(raw):null;}catch{result=null;}
- if(!res.ok){const err=new Error(result?.message||result?.error_description||result?.error||'Falha na solicitação ('+res.status+').');err.status=res.status;throw err;}
+ if(res.status===401&&auth&&!retried){
+  if(appState.session?.access_token===usedToken)await refreshAgencySession();
+  return request(url,{method,data,auth,prefer,retried:true});
+ }
+ if(!res.ok){
+  if(res.status===401&&auth)saveSession(null);
+  const err=new Error(result?.message||result?.error_description||result?.error||'Falha na solicitação ('+res.status+').');
+  err.status=res.status;throw err;
+ }
  return result;
 }
 const qs=v=>encodeURIComponent(String(v));
@@ -211,16 +239,42 @@ function showAccessDenied(text){
  card.append(el('span','eyebrow','VILLE • ACESSO RESTRITO'),el('h2','','Acesso temporariamente indisponível'),el('p','subtext',text));
  const b=el('button','secondary','Sair');b.addEventListener('click',logout);card.append(b);box.append(card);root.append(box);
 }
+// Paginação evita que dashboards e relatórios usem totais falsos após 500 registros.
+// Ao atingir o teto de segurança, o painel mostra um aviso explícito.
+async function listComplete(table){
+ const size=500,limit=10000,rows=[];
+ for(let offset=0;offset<limit;offset+=size){
+  const page=await list(table,'*','order=created_at.desc&limit='+size+'&offset='+offset);
+  if(!Array.isArray(page))throw Error('Não foi possível consultar '+table+'.');
+  rows.push(...page);
+  if(page.length<size)return {rows,truncated:false};
+ }
+ const extra=await list(table,'id','order=created_at.desc&limit=1&offset='+limit);
+ return {rows,truncated:extra.length>0};
+}
 async function reloadData(){
  const tables=['properties','contacts','leads','visits','rental_contracts','rent_charges','owner_payouts','finance_entries','property_events','documents','property_sales','property_images'];
- const entries=await Promise.all(tables.map(n=>list(n,'*','order=created_at.desc&limit=500')));
- tables.forEach((n,i)=>{appState.data[n]=entries[i];});
- const websiteRows=await list('tenant_websites','*','limit=1');appState.data.website=websiteRows[0]||null;
- if(['owner','manager'].includes(appState.member.role)){
-  appState.data.staff=await request('/rest/v1/rpc/agency_staff_list',{method:'POST',data:{p_tenant_id:appState.tenant.id}});
- }else appState.data.staff=[];
+ const [entries,websiteRows,staff]=await Promise.all([
+  Promise.all(tables.map(listComplete)),
+  list('tenant_websites','*','limit=1'),
+  ['owner','manager'].includes(appState.member.role)?
+   request('/rest/v1/rpc/agency_staff_list',{method:'POST',data:{p_tenant_id:appState.tenant.id}}):Promise.resolve([])
+ ]);
+ tables.forEach((name,i)=>{appState.data[name]=entries[i].rows;});
+ appState.dataTruncated=tables.filter((name,i)=>entries[i].truncated);
+ appState.data.website=websiteRows[0]||null;
+ appState.data.staff=staff;
 }
-async function logout(){saveSession(null);appState.tenant=null;loginScreen();}
+async function logout(){
+ const token=appState.session?.access_token;
+ saveSession(null);appState.tenant=null;appState.user=null;appState.member=null;appState.subscription=null;
+ loginScreen();
+ if(token){
+  try{await fetch(config.supabaseUrl+'/auth/v1/logout',{
+   method:'POST',headers:{apikey:config.supabasePublishableKey,Authorization:'Bearer '+token}
+  });}catch{/* A sessão local foi encerrada mesmo sem conexão. */}
+ }
+}
 function renderShell(){
  root.innerHTML=`<div class="shell">
  <aside class="sidebar" id="agency-sidebar">
@@ -1679,6 +1733,9 @@ function renderSection(){
   appState.section==='website'?websiteScreen():
   appState.section==='reports'?reportsScreen():
   appState.section==='settings'?settingsScreen():future(appState.section));
+ if(appState.dataTruncated.length){
+  area.prepend(el('div','notice error','Atenção: há mais de 10 mil registros em '+appState.dataTruncated.join(', ')+'. Os totais exibidos podem estar incompletos. Contate o suporte VILLE para exportação e relatórios completos.'));
+ }
 }
 
 function passwordResetScreen(){

@@ -308,6 +308,7 @@ function renderShell(){
  const groups={dashboard:'PAINEL',properties:'GESTÃO DE IMÓVEIS',contacts:'GESTÃO DE IMÓVEIS',leads:'GESTÃO DE IMÓVEIS',visits:'GESTÃO DE IMÓVEIS',sales:'NEGÓCIOS E FINANÇAS',rentals:'NEGÓCIOS E FINANÇAS',finance:'NEGÓCIOS E FINANÇAS',agents:'ADMINISTRAÇÃO',documents:'ADMINISTRAÇÃO',website:'ADMINISTRAÇÃO',reports:'ADMINISTRAÇÃO',settings:'ADMINISTRAÇÃO'};
  let last='';
  navigation.forEach(([key,label])=>{
+  if(appState.member.role==='agent'&&['rentals','finance','agents','documents','website'].includes(key))return;
   if(groups[key]!==last){if(last)nav.append(el('div','nav-group-label',groups[key]));last=groups[key];}
   const btn=el('button','nav-item');btn.type='button';btn.dataset.section=key;
   btn.append(iconElement(key,'nav-icon'),el('span','nav-label',label));
@@ -996,6 +997,10 @@ async function asyncOperation(fn,ok){
 function rentalScreen(){
  const content=el('div'),canEdit=['owner','manager'].includes(appState.member.role);
  content.append(sectionHeading('Locações e contratos','Acompanhe contratos e recebimentos mensais.',canEdit?rentalContractDialog:null));
+ if(!canEdit){
+  content.append(el('div','alert-banner','Contratos e cobranças de aluguel são acessíveis apenas a proprietários e gestores.'));
+  return content;
+ }
  if(appState.feedback){content.append(el('div','notice',appState.feedback));appState.feedback='';}
  const contracts=panel('Contratos registrados','Até 12 mensalidades geradas automaticamente na ativação.');
  contracts.append(rowsTable(['Imóvel','Locatário','Proprietário','Aluguel','Vigência','Situação','Ações'],appState.data.rental_contracts,c=>[
@@ -1758,6 +1763,10 @@ function renderSection(){
  if(!root.querySelector('#content'))return;
  root.querySelectorAll('[data-section]').forEach(x=>x.classList.toggle('active',x.dataset.section===appState.section));
  const area=root.querySelector('#content');
+ if(appState.member.role==='agent'&&['rentals','finance','agents','documents','website'].includes(appState.section)){
+  area.replaceChildren(el('div','alert-banner','Esta área é reservada ao proprietário e aos gestores da imobiliária.'));
+  return;
+ }
  area.replaceChildren(appState.section==='dashboard'?dashboard():
   ['properties','contacts','leads','visits'].includes(appState.section)?listScreen(appState.section):
   appState.section==='sales'?salesScreen():

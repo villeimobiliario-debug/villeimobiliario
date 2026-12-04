@@ -83,7 +83,7 @@ test('Integração do painel e proteção de CSP estão presentes',()=>{
  assert.match(code,/openImportWizard\(/);
  assert.match(code,/attachPropertyAssist\(/);
  assert.match(code,/Confirmar pelo WhatsApp/);
- assert.match(code,/camera\.capture='environment'/);
+ assert.match(code,/camera\.setAttribute\('capture','environment'\)/);
  assert.match(html,/connect-src https:\/\/yawwgscylcrqqbzqvfoc\.supabase\.co https:\/\/viacep\.com\.br/);
  assert.match(css,/\.day-center/);
  assert.match(css,/\.import-dialog/);

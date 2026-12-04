@@ -292,8 +292,7 @@ function renderShell(){
  root.innerHTML=`<div class="shell">
  <aside class="sidebar" id="agency-sidebar">
   <div class="brand-block"><span class="brand-mark">V</span><div class="brand-words"><strong>VILLE<span>.</span></strong><small>IMOBILIÁRIO</small></div></div>
-  <div class="workspace-chip"><span class="workspace-symbol">${uiIcon('properties',17)}</span><div><small>ESPAÇO DE TRABALHO</small><strong>Gestão imobiliária</strong></div></div>
-  <div class="nav-title">MENU PRINCIPAL</div><nav class="nav" id="nav" aria-label="Módulos da imobiliária"></nav>
+  <nav class="nav" id="nav" aria-label="Módulos da imobiliária"></nav>
   <div class="side-bottom">
    <button type="button" id="logout" class="logout-button">${uiIcon('logout',18)}<span>Sair da plataforma</span></button>
   </div>

@@ -21,3 +21,11 @@ test('Informações de teste gratuito não ocupam menu lateral nem dashboard',()
  assert.match(code,/function subscriptionScreen\(/);
  assert.match(code,/billing-progress/);
 });
+
+test('Menu lateral compacto sem identificação redundante do espaço de trabalho',()=>{
+ const shell=code.slice(code.indexOf('function renderShell()'),code.indexOf('function sectionHeading('));
+ assert.doesNotMatch(shell,/workspace-chip|ESPAÇO DE TRABALHO|MENU PRINCIPAL/);
+ assert.match(shell,/class="brand-block"/);
+ assert.match(shell,/id="nav"/);
+ assert.match(shell,/id="logout"/);
+});

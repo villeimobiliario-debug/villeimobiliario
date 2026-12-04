@@ -700,3 +700,13 @@ border:1px solid #e0e8f6;border-radius:13px;margin-bottom:18px;text-shadow:0 1px
 .welcome-guide-arrow svg{height:16px;width:16px}
 @media(max-width:1060px){.welcome-guide-actions{grid-template-columns:1fr}}
 @media(max-width:600px){.welcome-guide{padding:15px}.welcome-guide-intro h3{font-size:17px}.welcome-guide-step{padding:12px}}
+
+/* Homologação: estado de imagens protegidas e requisitos de publicação da vitrine. */
+.image-fetch-error{display:flex;align-items:center;justify-content:center;padding:12px;min-height:76px;width:100%;text-align:center;border-radius:9px;border:1px dashed #b9c7dd;background:#f5f8ff;color:#5b7194;font-size:11px;line-height:1.45}
+.site-publish-checklist{display:grid;gap:9px;margin:15px 0 20px;border:1px solid #dfe8f6;border-radius:13px;padding:17px;background:#f8fbff}
+.site-publish-checklist>strong{font-size:12px;font-weight:780;color:#294774;margin-bottom:4px}
+.site-publish-item{display:flex;align-items:center;gap:10px;font-size:12px;line-height:1.4;color:#617996}
+.site-publish-item>span:first-child{display:grid;place-items:center;flex:0 0 21px;height:21px;border-radius:50%;font-size:11px;font-weight:800}
+.site-publish-item.ready>span:first-child{background:#e2f6e9;color:#22784e}
+.site-publish-item.missing>span:first-child{background:#fff1df;color:#a26216}
+.site-publish-item.missing>span:last-child{font-weight:700;color:#885315}

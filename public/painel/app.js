@@ -1,4 +1,5 @@
 import {config} from '../config.js';
+import {youtubeId,filterTutorials} from '../tutorials.js';
 import {createCrmScreen,openCrmHistory} from './crm.js';
 import {createDayCenter,whatsappUrl,openWhatsApp} from './workflow.js';
 import {attachPropertyAssist,findPropertyDuplicates} from './property-assist.js';
@@ -11,7 +12,7 @@ const navigation=[
  ['dashboard','Visão geral'],['properties','Imóveis'],['contacts','Clientes e proprietários'],
  ['leads','CRM de interessados'],['visits','Agenda de visitas'],['sales','Vendas e comissões'],['rentals','Locações e contratos'],
  ['finance','Financeiro e repasses'],['agents','Corretores'],['documents','Documentos'],['website','Meu Site'],
- ['reports','Relatórios'],['settings','Configurações'],['subscription','Assinatura']
+ ['reports','Relatórios'],['settings','Configurações'],['subscription','Assinatura'],['tutorials','Tutoriais']
 ];
 const statuses={available:'Disponível',reserved:'Reservado',rented:'Alugado',sold:'Vendido',inactive:'Inativo',
  new:'Novo',contacted:'Em contato',visit:'Visita',proposal:'Proposta',won:'Concluído',lost:'Perdido',
@@ -19,6 +20,7 @@ const statuses={available:'Disponível',reserved:'Reservado',rented:'Alugado',so
 const types={house:'Casa',apartment:'Apartamento',land:'Terreno',commercial:'Comercial',rural:'Rural',other:'Outro'};
 // Ícones vetoriais locais: sem dependências externas, fontes ou novas permissões.
 const iconPaths={
+ tutorials:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/>',
  subscription:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18m-14 5h4"/>',
  dashboard:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
  website:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3.5 3 3.5 15 0 18M12 3c-3.5 3-3.5 15 0 18"/>',
@@ -303,7 +305,7 @@ function renderShell(){
   <main class="content" id="content" tabindex="-1"></main>
  </div></div>`;
  const nav=root.querySelector('#nav');
- const groups={dashboard:'PAINEL',properties:'GESTÃO DE IMÓVEIS',contacts:'GESTÃO DE IMÓVEIS',leads:'GESTÃO DE IMÓVEIS',visits:'GESTÃO DE IMÓVEIS',sales:'NEGÓCIOS E FINANÇAS',rentals:'NEGÓCIOS E FINANÇAS',finance:'NEGÓCIOS E FINANÇAS',agents:'ADMINISTRAÇÃO',documents:'ADMINISTRAÇÃO',website:'ADMINISTRAÇÃO',reports:'ADMINISTRAÇÃO',settings:'ADMINISTRAÇÃO',subscription:'ADMINISTRAÇÃO'};
+ const groups={dashboard:'PAINEL',properties:'GESTÃO DE IMÓVEIS',contacts:'GESTÃO DE IMÓVEIS',leads:'GESTÃO DE IMÓVEIS',visits:'GESTÃO DE IMÓVEIS',sales:'NEGÓCIOS E FINANÇAS',rentals:'NEGÓCIOS E FINANÇAS',finance:'NEGÓCIOS E FINANÇAS',agents:'ADMINISTRAÇÃO',documents:'ADMINISTRAÇÃO',website:'ADMINISTRAÇÃO',reports:'ADMINISTRAÇÃO',settings:'ADMINISTRAÇÃO',subscription:'ADMINISTRAÇÃO',tutorials:'ADMINISTRAÇÃO'};
  let last='';
  navigation.forEach(([key,label])=>{
   if(key==='subscription'&&!['owner','manager'].includes(appState.member.role))return;
@@ -2155,6 +2157,47 @@ function subscriptionScreen(){
  load();return content;
 }
 
+
+function tutorialsScreen(){
+ const page=el('div','tutorial-library'),head=el('div','page-title');head.append(el('h1','','Tutoriais'));page.append(head);
+ const toolbar=el('div','tutorial-toolbar'),search=el('input','search'),category=el('select','search');
+ search.type='search';search.placeholder='Buscar tutorial…';search.setAttribute('aria-label','Buscar tutorial');
+ category.setAttribute('aria-label','Filtrar por categoria');toolbar.append(search,category);page.append(toolbar);
+ const grid=el('div','tutorial-grid');page.append(grid);let rows=[];
+ const draw=()=>{
+  grid.replaceChildren();
+  const filtered=filterTutorials(rows,search.value,category.value);
+  if(!filtered.length){grid.append(el('div','panel tutorial-empty',rows.length?'Nenhum tutorial encontrado.':'Os tutoriais serão disponibilizados em breve.'));return;}
+  for(const t of filtered){
+   const id=youtubeId(t.youtube_id);if(!id)continue;
+   const card=el('article','tutorial-card'),cover=el('button','tutorial-cover');cover.type='button';cover.setAttribute('aria-label','Assistir '+t.title);
+   const image=el('img');image.src='https://i.ytimg.com/vi/'+id+'/hqdefault.jpg';image.alt='';image.loading='lazy';image.referrerPolicy='no-referrer';image.addEventListener('error',()=>image.remove(),{once:true});
+   const play=el('span','tutorial-play','▶');play.setAttribute('aria-hidden','true');cover.append(image,play);
+   const copy=el('div','tutorial-copy');copy.append(el('span','tutorial-category',t.category),el('h2','',t.title));if(t.description)copy.append(el('p','',t.description));
+   const buttons=el('div','tutorial-card-actions'),watch=el('button','primary','Assistir');watch.type='button';const external=el('a','secondary','YouTube');external.href='https://www.youtube.com/watch?v='+id;external.target='_blank';external.rel='noopener noreferrer';
+   const open=()=>{
+    // Um único player ativo por vez; o iframe só é criado após escolha do visitante.
+    const old=page.querySelector('.tutorial-player');if(old){const oldFrame=old.querySelector('iframe');if(oldFrame)oldFrame.remove();old.remove();}
+    const player=el('section','tutorial-player panel'),title=el('div','tutorial-player-head'),close=el('button','secondary','Fechar vídeo');close.type='button';
+    title.append(el('h2','',t.title),close);
+    const frame=el('iframe');frame.src='https://www.youtube-nocookie.com/embed/'+id;frame.title=t.title;frame.allow='encrypted-media; picture-in-picture; fullscreen';frame.setAttribute('allowfullscreen','');frame.referrerPolicy='strict-origin-when-cross-origin';
+    const fallback=el('a','secondary','Abrir no YouTube');fallback.href=external.href;fallback.target='_blank';fallback.rel='noopener noreferrer';
+    close.addEventListener('click',()=>{player.remove();watch.focus();});player.append(title,frame,fallback);toolbar.after(player);player.scrollIntoView({block:'start'});close.focus();
+   };
+   cover.addEventListener('click',open);watch.addEventListener('click',open);buttons.append(watch,external);copy.append(buttons);card.append(cover,copy);grid.append(card);
+  }
+ };
+ async function load(){
+  grid.replaceChildren(el('p','helper','Carregando tutoriais…'));
+  try{
+   const result=await request('/rest/v1/platform_tutorials?select=id,title,category,description,youtube_id,position&published=eq.true&order=position.asc,created_at.asc,id.asc&limit=1000');
+   rows=Array.isArray(result)?result:[];category.replaceChildren();const all=el('option','','Todas as categorias');all.value='';category.append(all);
+   for(const label of [...new Set(rows.map(t=>t.category))].sort((a,b)=>a.localeCompare(b,'pt-BR'))){const opt=el('option','',label);opt.value=label;category.append(opt);}draw();
+  }catch(e){grid.replaceChildren(el('p','notice error','Não foi possível carregar os tutoriais.'));const retry=el('button','secondary','Tentar novamente');retry.type='button';retry.addEventListener('click',load);grid.append(retry);}
+ }
+ search.addEventListener('input',draw);category.addEventListener('change',draw);load();return page;
+}
+
 function settingsScreen(){
  const content=el('div');content.append(sectionHeading('Configurações','Dados básicos e acesso à conta.'));
  const p=panel('Imobiliária','Informações cadastradas pela VILLE.');
@@ -2185,7 +2228,7 @@ function renderSection(){
   appState.section==='website'?websiteScreen():
   appState.section==='reports'?reportsScreen():
   appState.section==='settings'?settingsScreen():
-   appState.section==='subscription'?subscriptionScreen():future(appState.section));
+   appState.section==='subscription'?subscriptionScreen():appState.section==='tutorials'?tutorialsScreen():future(appState.section));
  if(appState.dataTruncated.length){
   area.prepend(el('div','notice error','Atenção: há mais de 10 mil registros em '+appState.dataTruncated.join(', ')+'. Os totais exibidos podem estar incompletos. Contate o suporte VILLE para exportação e relatórios completos.'));
  }

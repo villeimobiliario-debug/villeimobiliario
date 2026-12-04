@@ -107,7 +107,7 @@ export async function authorizedApi(url, init = {}) {
 }
 export async function currentUser() { return authorizedApi(`${config.supabaseUrl}/auth/v1/user`); }
 export async function table(name, params = '') {
-  const allowed = new Set(['platform_settings','tenants','subscriptions','subscription_plans','invoices','payments','audit_events']);
+  const allowed = new Set(['platform_settings','tenants','subscriptions','subscription_plans','invoices','payments','audit_events','platform_tutorials']);
   if (!allowed.has(name)) throw new Error('Recurso não permitido.');
   return authorizedApi(`${config.supabaseUrl}/rest/v1/${name}?${params}`);
 }
@@ -127,7 +127,7 @@ export async function logout() {
 /** Execute only administrator RPCs; permissions are enforced again by PostgreSQL. */
 export async function adminRpc(operation, parameters) {
   const permitted = new Set([
-    'admin_create_plan','admin_create_tenant','admin_update_tenant','admin_set_tenant_state'
+    'admin_create_plan','admin_create_tenant','admin_update_tenant','admin_set_tenant_state','admin_save_tutorial','admin_delete_tutorial'
   ]);
   if (!permitted.has(operation)) throw new Error('Operação administrativa não permitida.');
   return authorizedApi(`${config.supabaseUrl}/rest/v1/rpc/${operation}`, {

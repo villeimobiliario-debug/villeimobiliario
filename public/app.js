@@ -1,4 +1,5 @@
 import { config } from './config.js';
+import {youtubeId,tutorialCategories} from './tutorials.js';
 import { asDate, asMoney, daysLate, calculateMetrics, subscriptionLabel, paymentLabel, safeText } from './logic.js';
 import { restoreFromCallback, getSession, isRecoverySession, login, signupInitial, requestPasswordReset,
   currentUser, table, adminRpc, logout, updatePassword, clearSession } from './auth.js';
@@ -6,6 +7,7 @@ import { restoreFromCallback, getSession, isRecoverySession, login, signupInitia
 const app = document.querySelector('#app');
 const adminState = { user:null, section:'dashboard', tenants:[], subscriptions:[], invoices:[], payments:[], plans:[], events:[], settings:[] };
 const icons = {
+  tutorials:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/>',
   home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
   building:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 21v-4h6v4M8 7h.01M12 7h.01M16 7h.01M8 11h.01M12 11h.01M16 11h.01"/>',
   receipt:'<path d="M4 3h16v18l-4-2-4 2-4-2-4 2zM8 8h8M8 12h8"/>',
@@ -80,7 +82,7 @@ function tableRender(cols, data, rowBuilder, emptyText='Nenhum registro encontra
     const tr=el('tr');rowBuilder(r).forEach(cell=>{const td=el('td');if(typeof cell==='object' && cell && cell.badge){const span=el('span',`status-badge ${cell.kind||''}`,cell.badge);td.append(span);}else td.textContent=safeText(cell);tr.append(td);});tbody.append(tr);
   });t.append(tbody);root.append(t);return root;
 }
-const nav=[['dashboard','Visão geral','home'],['tenants','Imobiliárias','building'],['subscriptions','Assinaturas','calendar'],['payments','Pagamentos','receipt'],['settings','Configurações','settings']];
+const nav=[['dashboard','Visão geral','home'],['tenants','Imobiliárias','building'],['subscriptions','Assinaturas','calendar'],['payments','Pagamentos','receipt'],['settings','Configurações','settings'],['tutorials','Tutoriais','tutorials']];
 function renderShell() {
   app.innerHTML=`<div class="app-shell"><aside class="sidebar" id="sidebar"><div class="side-brand"><span class="brand-symbol">V</span><span>VILLE<span class="brand-accent">.</span><small>IMOBILIÁRIO</small></span></div>
     <div class="side-section-title">MENU PRINCIPAL</div><nav id="side-nav" class="side-nav" aria-label="Navegação principal"></nav>
@@ -320,7 +322,66 @@ function tenants(){
 function subscriptions(){const root=el('div');root.append(header('Assinaturas','Acompanhe testes gratuitos, mensalidades e atrasos.',true));const p=panel('Controle de assinaturas','Prazo de tolerância: 5 dias após o vencimento');p.append(tableRender(['Imobiliária','Situação','Fim do teste','Próximo vencimento','Dias em atraso'],adminState.subscriptions,r=>[adminState.tenants.find(t=>t.id===r.tenant_id)?.name||'—',{badge:subscriptionLabel(r.status),kind:r.status==='active'?'positive':r.status==='suspended'?'negative':'neutral'},asDate(r.trial_ends_at),asDate(r.next_due_on),daysLate(r.next_due_on)]));root.append(p);return root;}
 function payments(){const root=el('div');root.append(header('Pagamentos','Confira os comprovantes antes de confirmar qualquer recebimento.',true));const p=panel('Histórico de pagamentos','Somente pagamentos conferidos podem ser considerados recebidos');p.append(tableRender(['Imobiliária','Valor','Situação','Enviado em'],adminState.payments,r=>[adminState.tenants.find(t=>t.id===r.tenant_id)?.name||'—',asMoney(r.amount_cents),{badge:paymentLabel(r.state),kind:r.state==='approved'?'positive':r.state==='rejected'?'negative':'neutral'},asDate(r.submitted_at)]));root.append(p);root.append(el('p','hint-note','A conferência e aprovação manual de comprovantes será liberada no próximo módulo.'));return root;}
 function settings(){const root=el('div');root.append(header('Configurações','Regras comerciais e parâmetros da plataforma.'));const s=adminState.settings?.[0]||{};const p=panel('Parâmetros comerciais','Configurações atuais do SaaS');const list=el('div','settings-list');for(const [l,v] of [['Teste grátis',`${s.trial_days ?? 7} dias`],['Tolerância após vencimento',`${s.grace_days ?? 5} dias`],['Chave Pix',s.pix_key ? 'Configurada':'Ainda não configurada']]){const item=el('div','setting-row');item.append(el('span','',l));item.append(el('strong','',v));list.append(item);}p.append(list);root.append(p);root.append(el('p','hint-note','Para proteger dados comerciais, as alterações de parâmetros serão disponibilizadas em módulo administrativo específico, com histórico de auditoria.'));return root;}
-function renderSection(){document.querySelectorAll('[data-nav]').forEach(n=>n.classList.toggle('active',n.dataset.nav===adminState.section));const content=document.querySelector('#page-content');content.replaceChildren(( {dashboard,tenants,subscriptions,payments,settings}[adminState.section]||dashboard)());}
+
+function tutorials(){
+ const page=el('div','tutorial-admin'),head=header('Tutoriais','Gerencie os vídeos de treinamento disponíveis às imobiliárias.');
+ page.append(head);
+ const formPanel=panel('Cadastrar vídeo'),form=el('form','tutorial-admin-form'),grid=el('div','tutorial-admin-fields');
+ const fields={};const field=(key,label,type='text',max=0)=>{
+  const wrap=el('label','tutorial-admin-field');wrap.append(el('span','',label));
+  const input=el(type==='textarea'?'textarea':'input');if(type!=='textarea')input.type=type;input.name=key;if(max)input.maxLength=max;wrap.append(input);fields[key]=input;grid.append(wrap);return wrap;
+ };
+ field('title','Título','text',120);fields.title.required=true;
+ field('url','Link do YouTube','text',1000);fields.url.required=true;fields.url.placeholder='https://www.youtube.com/watch?v=…';
+ field('category','Categoria','text',60);fields.category.required=true;fields.category.setAttribute('list','tutorial-category-options');
+ const categories=el('datalist');categories.id='tutorial-category-options';for(const label of tutorialCategories){const opt=el('option');opt.value=label;categories.append(opt);}grid.append(categories);
+ field('position','Ordem de exibição','number');fields.position.min=0;fields.position.max=9999;fields.position.step=1;fields.position.required=true;
+ field('description','Descrição (opcional)','textarea',1000).classList.add('wide');
+ const publish=el('label','tutorial-admin-publish');const checkbox=el('input');checkbox.type='checkbox';publish.append(checkbox,el('span','','Publicado para as imobiliárias'));
+ const actions=el('div','tutorial-admin-actions'),save=el('button','btn-primary','Salvar tutorial'),cancel=el('button','outline-button','Cancelar edição');save.type='submit';cancel.type='button';actions.append(save,cancel);
+ const note=el('p','tutorial-admin-message');note.setAttribute('role','status');
+ form.append(grid,publish,actions,note);formPanel.append(form);page.append(formPanel);
+ const listPanel=panel('Vídeos cadastrados'),list=el('div','tutorial-admin-list');listPanel.append(list);page.append(listPanel);
+ let editing=null,busy=false,rows=[];
+ const reset=()=>{editing=null;form.reset();fields.position.value='0';fields.category.value='Primeiros passos';cancel.hidden=true;formPanel.querySelector('h2').textContent='Cadastrar vídeo';};
+ reset();cancel.addEventListener('click',()=>{if(!busy){reset();note.textContent='';}});
+ function status(message,error=false){note.textContent=message;note.classList.toggle('is-error',error);}
+ function renderRows(){
+  list.replaceChildren();
+  if(!rows.length){list.append(el('p','tutorial-admin-empty','Nenhum tutorial cadastrado. Adicione o primeiro vídeo acima.'));return;}
+  for(const t of rows){
+   const row=el('article','tutorial-admin-row'),copy=el('div','tutorial-admin-copy');
+   copy.append(el('strong','',t.title),el('small','',t.category+' · Ordem '+t.position),el('span','status-badge '+(t.published?'positive':'neutral'),t.published?'Publicado':'Rascunho'));
+   const controls=el('div','tutorial-admin-actions');
+   const open=el('a','outline-button','YouTube');open.href='https://www.youtube.com/watch?v='+t.youtube_id;open.target='_blank';open.rel='noopener noreferrer';
+   const edit=el('button','outline-button','Editar'),toggle=el('button','outline-button',t.published?'Ocultar':'Publicar'),remove=el('button','outline-button tutorial-danger','Excluir');edit.type=toggle.type=remove.type='button';
+   edit.addEventListener('click',()=>{if(busy)return;editing=t.id;fields.title.value=t.title;fields.category.value=t.category;fields.url.value='https://www.youtube.com/watch?v='+t.youtube_id;fields.position.value=t.position;fields.description.value=t.description;checkbox.checked=t.published;cancel.hidden=false;formPanel.querySelector('h2').textContent='Editar tutorial';status('');formPanel.scrollIntoView({block:'start'});fields.title.focus();});
+   toggle.addEventListener('click',async()=>{if(busy)return;busy=true;toggle.disabled=true;try{await adminRpc('admin_save_tutorial',{p_id:t.id,p_title:t.title,p_category:t.category,p_description:t.description,p_youtube_id:t.youtube_id,p_position:t.position,p_published:!t.published});t.published=!t.published;if(editing===t.id)checkbox.checked=t.published;renderRows();status('Situação atualizada.');}catch(e){status(formatError(e),true);}finally{busy=false;toggle.disabled=false;}});
+   remove.addEventListener('click',async()=>{if(busy||!window.confirm('Excluir o tutorial "'+t.title+'"? O vídeo continuará no YouTube.'))return;busy=true;remove.disabled=true;try{const ok=await adminRpc('admin_delete_tutorial',{p_id:t.id});if(!ok)throw Error('Tutorial não encontrado.');rows=rows.filter(x=>x.id!==t.id);if(editing===t.id)reset();renderRows();status('Tutorial excluído.');}catch(e){status(formatError(e),true);}finally{busy=false;remove.disabled=false;}});
+   controls.append(open,edit,toggle,remove);row.append(copy,controls);list.append(row);
+  }
+ }
+ async function load(){
+  list.replaceChildren(el('p','','Carregando vídeos…'));
+  try{rows=await table('platform_tutorials','select=id,title,category,description,youtube_id,position,published&order=position.asc,created_at.asc,id.asc&limit=1000');renderRows();}
+  catch(e){list.replaceChildren(el('p','tutorial-admin-message is-error',formatError(e)));const retry=el('button','outline-button','Tentar novamente');retry.type='button';retry.addEventListener('click',load);list.append(retry);}
+ }
+ form.addEventListener('submit',async e=>{
+  e.preventDefault();if(busy)return;
+  const id=youtubeId(fields.url.value);if(!id){status('Informe um link válido de vídeo do YouTube.',true);return;}
+  if(fields.title.value.trim().length<2||!fields.category.value.trim()){status('Preencha o título e a categoria.',true);return;}
+  busy=true;save.disabled=true;
+  try{
+   const payload={p_id:editing,p_title:fields.title.value.trim(),p_category:fields.category.value.trim(),p_description:fields.description.value.trim(),p_youtube_id:id,p_position:Number(fields.position.value),p_published:checkbox.checked};
+   const result=await adminRpc('admin_save_tutorial',payload);if(!result)throw Error('Não foi possível confirmar a gravação.');
+   reset();status('Tutorial salvo com sucesso.');await load();
+  }catch(e){status(formatError(e),true);}
+  finally{busy=false;save.disabled=false;}
+ });
+ load();return page;
+}
+
+function renderSection(){document.querySelectorAll('[data-nav]').forEach(n=>n.classList.toggle('active',n.dataset.nav===adminState.section));const content=document.querySelector('#page-content');content.replaceChildren(( {dashboard,tenants,subscriptions,payments,settings,tutorials}[adminState.section]||dashboard)());}
 async function reload(){try{await loadData();renderSection();}catch(e){showFatal(e);}}
 async function loadData() {
   const [tenants,subscriptions,invoices,payments,plans,settings] = await Promise.all([

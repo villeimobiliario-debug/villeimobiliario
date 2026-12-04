@@ -1051,15 +1051,17 @@ function rentalContractDialog(){
    status:v.status,notes:v.notes||null});
  },'Ao ativar, são geradas as mensalidades de toda a vigência (até 240 meses).');
 }
-function completeContractCharges(contract){
+async function completeContractCharges(contract){
  if(!window.confirm('Conferir e completar parcelas deste contrato? As parcelas existentes serão preservadas.'))return;
- asyncOperation(async()=>{
+ try{
   const added=await request('/rest/v1/rpc/agency_generate_contract_charges',{
    method:'POST',data:{p_contract_id:contract.id}
   });
   if(typeof added!=='number')throw Error('Não foi possível confirmar as parcelas.');
-  appState.feedback='Cobranças complementares criadas: '+added;
- },'Mensalidades conferidas sem duplicações.');
+  appState.feedback='Mensalidades conferidas: '+added+' parcela(s) faltante(s) adicionada(s), sem duplicações.';
+  try{await reloadData();}catch{appState.feedback+=' Atualize a lista para ver os dados.';}
+ }catch(error){appState.feedback='Falha ao conferir as parcelas: '+error.message;}
+ renderSection();
 }
 function activateContract(contract){
  if(contract.status!=='draft')return;

@@ -12,3 +12,12 @@ test('Painel sem cabeçalho superior, com navegação móvel preservada',()=>{
  assert.match(css,/\.mobile-navigation\{display:none\}/);
  assert.match(css,/@media\(max-width:780px\)\{\s*\.mobile-navigation\{display:flex/);
 });
+
+test('Informações de teste gratuito não ocupam menu lateral nem dashboard',()=>{
+ const shell=code.slice(code.indexOf('function renderShell()'),code.indexOf('function sectionHeading('));
+ assert.doesNotMatch(shell,/sidebar-access|side-status|Seu espaço exclusivo VILLE/);
+ assert.match(shell,/id="logout"/);
+ assert.doesNotMatch(code,/trial-strip|Teste gratuito em andamento/);
+ assert.match(code,/function subscriptionScreen\(/);
+ assert.match(code,/billing-progress/);
+});

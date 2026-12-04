@@ -295,7 +295,6 @@ function renderShell(){
   <div class="workspace-chip"><span class="workspace-symbol">${uiIcon('properties',17)}</span><div><small>ESPAÇO DE TRABALHO</small><strong>Gestão imobiliária</strong></div></div>
   <div class="nav-title">MENU PRINCIPAL</div><nav class="nav" id="nav" aria-label="Módulos da imobiliária"></nav>
   <div class="side-bottom">
-   <div class="sidebar-access"><span class="sidebar-access-icon">${uiIcon('shield',19)}</span><div><strong id="side-status">Acesso protegido</strong><small>Seu espaço exclusivo VILLE</small></div></div>
    <button type="button" id="logout" class="logout-button">${uiIcon('logout',18)}<span>Sair da plataforma</span></button>
   </div>
  </aside>
@@ -304,8 +303,6 @@ function renderShell(){
   <div class="mobile-navigation"><button class="mobile-menu" id="mobile-menu" aria-label="Abrir menu de navegação" aria-controls="agency-sidebar" aria-expanded="false" type="button">${uiIcon('menu',21)}</button></div>
   <main class="content" id="content" tabindex="-1"></main>
  </div></div>`;
- const trial=appState.subscription?.status==='trial';
- root.querySelector('#side-status').textContent=trial?'Teste gratuito em andamento':'Ambiente protegido';
  const nav=root.querySelector('#nav');
  const groups={dashboard:'PAINEL',properties:'GESTÃO DE IMÓVEIS',contacts:'GESTÃO DE IMÓVEIS',leads:'GESTÃO DE IMÓVEIS',visits:'GESTÃO DE IMÓVEIS',sales:'NEGÓCIOS E FINANÇAS',rentals:'NEGÓCIOS E FINANÇAS',finance:'NEGÓCIOS E FINANÇAS',agents:'ADMINISTRAÇÃO',documents:'ADMINISTRAÇÃO',website:'ADMINISTRAÇÃO',reports:'ADMINISTRAÇÃO',settings:'ADMINISTRAÇÃO',subscription:'ADMINISTRAÇÃO'};
  let last='';
@@ -498,11 +495,6 @@ function dashboard(){
  content.append(cards);
  content.append(createDayCenter({appState,el,contactName,propertyName,openForm,switchTo,crmContext,openCrmHistory}));
  if(canManage)content.append(dashboardTrafficWidget());
- if(appState.subscription?.status==='trial'){
-  const trial=el('div','trial-strip');
-  trial.append(iconElement('clock','trial-icon'),el('span','', 'Seu período gratuito está em andamento. Termina em '+day(appState.subscription.trial_ends_at)+'.'));
-  trial.append(el('span','trial-tag','TESTE GRATUITO'));content.append(trial);
- }
  const quick=el('div','quick-section');
  const quickHead=el('div','quick-heading');quickHead.append(el('h2','','Acesso rápido'),el('p','','O que você deseja fazer agora?'));quick.append(quickHead);
  const actions=el('div','quick-grid');

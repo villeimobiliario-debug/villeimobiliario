@@ -574,7 +574,7 @@ function listScreen(kind){
  if((kind==='contacts'||kind==='properties')&&writable){
   const importer=el('button','secondary','Importar planilha');
   importer.type='button';
-  importer.addEventListener('click',()=>openImportWizard({el,appState,mutate,reloadData},kind));
+  importer.addEventListener('click',()=>openImportWizard({el,appState,mutate,reloadData,renderSection},kind));
   bar.append(importer);
  }
  content.append(bar);

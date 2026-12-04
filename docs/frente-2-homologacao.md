@@ -100,3 +100,11 @@ Cobre CSP, contagem de locações, checklist de publicação, tratamento de falh
 - Configurar a chave de OpenAI no Supabase para testar descrição IA.
 - Validar experiência em celulares reais, acessibilidade, desempenho e permissões entre duas imobiliárias/contas.
 - Homologar faturamento/repasses por UI, contratos longos e rotinas de correção/cancelamento dos registros.
+
+
+### Revisão adicional — mensagens de listas vazias
+- Falha reproduzida pela leitura do frontend: a função rowsTable escolhia a mensagem a partir dos títulos de coluna. Por isso, listas financeiras que continham a coluna "Data" exibiam "Agenda tranquila por aqui" e listas com "Imóvel" sugeriam cadastrar imóvel, mesmo quando o módulo era outro.
+- Corrigido public/painel/app.js para receber contexto explícito em cada uma das 15 tabelas de listagem (financeiro, repasses, locações, vendas, documentos, equipe, agenda, imóveis, CRM, clientes, relatório e site).
+- Mensagem contextual ao filtrar uma lista e não encontrar resultados: "Nenhum resultado encontrado. Tente outra palavra ou limpe a busca".
+- Teste tests/agency-empty-states.test.js adicionado. A execução simulada do renderizador validou mensagens para Financeiro, Cobranças, Vendas, Agenda, Documentos, Site e busca.
+- A correção está no GitHub, mas não há confirmação de execução do workflow para o último commit nem publicação em Cloudflare. É necessário testar na página publicada.

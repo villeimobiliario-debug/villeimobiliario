@@ -1,4 +1,5 @@
 import {config} from '../public/config.js';
+import {sitePath,parseSiteUrl,seoMeta,structuredListing,safeJson,imagePath} from '../public/seo.js';
 
 const supabase=config.supabaseUrl;
 const key=config.supabasePublishableKey;
@@ -11,9 +12,9 @@ async function rpc(name,data={}){
    method:'POST',headers:{apikey:key,'Content-Type':'application/json'},
    body:JSON.stringify(data),cache:'no-store'
   });
-  if(!res.ok)return null;
+  if(!res.ok)throw Error('RPC indisponível');
   return await res.json();
- }catch{return null;}
+ }catch{throw Error('RPC indisponível');}
 }
 const txt=(text,status=200,type='text/plain; charset=utf-8',cache='no-store')=>new Response(text,{
  status,headers:{'Content-Type':type,'Cache-Control':cache,'X-Content-Type-Options':'nosniff'}
@@ -43,17 +44,18 @@ async function imageRedirect(url){
   if(!result.ok)return txt('Imagem não disponível',404);
   const data=await result.json(),target=data.urls?.[path];
   if(!target||!target.startsWith(supabase+'/storage/v1/object/sign/'))return txt('Imagem não disponível',404);
-  return new Response(null,{status:302,headers:{Location:target,'Cache-Control':'no-store','X-Robots-Tag':'noindex'}});
+  return new Response(null,{status:302,headers:{Location:target,'Cache-Control':'no-store'}});
  }catch{return txt('Imagem indisponível',503);}
 }
 async function sitemap(url){
  const items=await rpc('website_sitemap');
+ if(!Array.isArray(items))return txt('Sitemap temporariamente indisponível',503);
  const urls=new Set(['/','/funcionalidades/','/planos/'].map(path=>url.origin+path));
  for(const entry of Array.isArray(items)?items:[]){
   if(!slugPattern.test(entry.slug||''))continue;
-  const base=url.origin+'/vitrine/?imobiliaria='+encodeURIComponent(entry.slug);
+  const base=url.origin+sitePath(entry.slug);
   urls.add(base);
-  if(entry.property_id&&uuidPattern.test(entry.property_id))urls.add(base+'&imovel='+entry.property_id);
+  if(entry.property_id&&uuidPattern.test(entry.property_id))urls.add(url.origin+sitePath(entry.slug,entry.property_id));
  }
  const xml='<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+
   [...urls].map(link=>'<url><loc>'+escapeHtml(link)+'</loc></url>').join('\n')+'\n</urlset>';
@@ -66,14 +68,15 @@ async function storefrontHtml(request,env,url){
   const headers=new Headers(origin.headers);headers.set('X-Robots-Tag','noindex, nofollow');headers.set('Cache-Control','no-store');
   return new Response(origin.body,{status:origin.status,headers});
  }
- const slug=url.searchParams.get('imobiliaria')||'';
- if(!slugPattern.test(slug)){
+ const route=parseSiteUrl(url),slug=route.slug;
+ if(!route.valid){
+  if(url.pathname!=='/vitrine/'&&url.pathname!=='/vitrine')return txt('Site não encontrado',404);
   const headers=new Headers(origin.headers);headers.set('X-Robots-Tag','noindex, nofollow');
   return new Response(origin.body,{status:origin.status,headers});
  }
  const website=await rpc('website_header',{p_slug:slug,p_preview:false});
  if(!website)return txt('<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="robots" content="noindex"><title>Site indisponível</title><body>Este site não está disponível.</body></html>',404,'text/html; charset=utf-8');
- const id=url.searchParams.get('imovel');
+ const id=route.id;
  let property=null;
  if(id){
   if(!uuidPattern.test(id))return txt('Imóvel não encontrado',404);
@@ -81,11 +84,9 @@ async function storefrontHtml(request,env,url){
   property=data?.properties?.[0]||null;
   if(!property)return txt('<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="robots" content="noindex"><title>Imóvel indisponível</title><body>Este imóvel não está disponível.</body></html>',404,'text/html; charset=utf-8');
  }
- const title=property?property.title+' | '+website.name:website.name+' | Imóveis para venda e aluguel';
- const desc=property?
-  [property.purpose==='rent'?'Aluguel':'Venda',property.city,property.neighborhood,propertyPrice(property),property.description].filter(Boolean).join(' · ').slice(0,180):
-  (website.about||website.tagline||'Encontre seu imóvel com a nossa imobiliária.').slice(0,170);
- const canonical=url.origin+'/vitrine/?imobiliaria='+encodeURIComponent(slug)+(property?'&imovel='+encodeURIComponent(property.id):'');
+ const {title,description:desc}=seoMeta(website,property);
+ const canonical=url.origin+sitePath(slug,property?.id);
+ // URLs legadas permanecem acessíveis e apontam para uma única versão canônica.
  const image=property?(property.photos?.length>0||website.banner_path):website.banner_path;
  const ogImage=image?url.origin+'/vitrine/compartilhar-imagem?imobiliaria='+encodeURIComponent(slug)+(property?'&imovel='+encodeURIComponent(property.id):''):'';
  const head=[
@@ -101,11 +102,20 @@ async function storefrontHtml(request,env,url){
   '<meta name="twitter:title" content="'+escapeHtml(title)+'">',
   '<meta name="twitter:description" content="'+escapeHtml(desc)+'">',
   ...(ogImage?['<meta property="og:image" content="'+escapeHtml(ogImage)+'">','<meta name="twitter:image" content="'+escapeHtml(ogImage)+'">']:[])
+  ,'<script type="application/ld+json">'+safeJson(structuredListing(website,property,canonical,url.origin))+'</script>'
  ].join('\n');
  let html=await origin.text();
  html=html.replace(/<title>[^<]*<\/title>/i,'<title>'+escapeHtml(title)+'</title>');
  html=html.replace(/<meta name="description"[^>]*>/i,'<meta name="description" content="'+escapeHtml(desc)+'">');
  html=html.replace('</head>',head+'\n</head>');
+ const listing=property?[property]:(await rpc('website_search_properties',{p_slug:slug,p_limit:12}))?.properties||[];
+ const card=p=>{
+  const href=sitePath(slug,p.id);
+  const picture=p.photos?.length?'<img loading="lazy" width="480" height="320" src="'+escapeHtml(imagePath(slug,p.id))+'" alt="'+escapeHtml(p.title+' — '+(p.city||''))+'">':'';
+  return '<article>'+picture+'<h2><a href="'+escapeHtml(href)+'">'+escapeHtml(p.title)+'</a></h2><p>'+escapeHtml(seoMeta(website,p).description)+'</p>'+(property?'<p>'+escapeHtml(p.description||'')+'</p>':'')+'</article>';
+ };
+ const initial='<main class="container seo-initial"><h1>'+escapeHtml(property?property.title:website.name)+'</h1><p>'+escapeHtml(property?desc:website.about||website.tagline||desc)+'</p>'+(property?'<p><a href="'+escapeHtml(sitePath(slug))+'">Ver todos os imóveis</a></p>':'')+'<section>'+listing.map(card).join('')+'</section></main>';
+ html=html.replace('<main class="loading">Carregando site da imobiliária...</main>',()=>initial);
  const headers=new Headers(origin.headers);
  headers.set('Content-Type','text/html; charset=utf-8');headers.set('Cache-Control','no-store');
  headers.set('X-Robots-Tag','index, follow');headers.delete('Content-Length');headers.delete('ETag');
@@ -115,12 +125,14 @@ export default{
  async fetch(request,env){
   const url=new URL(request.url);
   if(request.method!=='GET'&&request.method!=='HEAD')return env.ASSETS.fetch(request);
-  if(url.pathname==='/sitemap.xml')return sitemap(url);
+  try{
+  if(url.pathname==='/sitemap.xml')return await sitemap(url);
   if(url.pathname==='/robots.txt'){
    return txt('User-agent: *\nDisallow: /admin/\nDisallow: /painel/\nDisallow: /entrar/\nDisallow: /cadastro/\nDisallow: /vitrine/?imobiliaria=*&preview=1\nAllow: /vitrine/\nSitemap: '+url.origin+'/sitemap.xml\n',200,'text/plain; charset=utf-8','public,max-age=3600');
   }
-  if(url.pathname==='/vitrine/compartilhar-imagem')return imageRedirect(url);
-  if(url.pathname==='/vitrine/'||url.pathname==='/vitrine')return storefrontHtml(request,env,url);
+  if(url.pathname==='/vitrine/compartilhar-imagem')return await imageRedirect(url);
+  if(url.pathname==='/vitrine/'||url.pathname==='/vitrine'||/^\/vitrine\/[^/.]+(?:\/.*)?$/.test(url.pathname))return await storefrontHtml(request,env,url);
   return env.ASSETS.fetch(request);
+  }catch{return txt('Serviço temporariamente indisponível',503);}
  }
 };

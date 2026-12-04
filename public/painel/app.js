@@ -1,4 +1,5 @@
 import {config} from '../config.js';
+import {sitePath,seoMeta} from '../seo.js';
 import {youtubeId,filterTutorials} from '../tutorials.js';
 import {createFinancingScreen} from './financing.js';
 import {createCrmScreen,openCrmHistory} from './crm.js';
@@ -1513,7 +1514,7 @@ function reportsScreen(){
 }
 
 function websiteUrl(preview=false){
- return location.origin+'/vitrine/?imobiliaria='+encodeURIComponent(appState.tenant.slug)+(preview?'&preview=1':'');
+ return preview?location.origin+'/vitrine/?imobiliaria='+encodeURIComponent(appState.tenant.slug)+'&preview=1':location.origin+sitePath(appState.tenant.slug);
 }
 async function loadAgencyMedia(image,path){
  if(!path||!String(path).startsWith(appState.tenant.id+'/'))return;
@@ -1902,12 +1903,14 @@ function websiteScreen(){
  {key:'whatsapp',label:'WhatsApp com DDD (somente números)',placeholder:'85999999999',max:20},
  {key:'public_phone',label:'Telefone para exibição',max:30},
  {key:'instagram_url',label:'Link do Instagram',wide:true,max:180},
- {key:'address_text',label:'Endereço comercial',wide:true,max:260}
+ {key:'address_text',label:'Endereço comercial',wide:true,max:260},
+ {key:'seo_title',label:'Título do site no Google (opcional)',wide:true,max:100,placeholder:'Automático: nome da imobiliária e finalidade'},
+ {key:'seo_description',label:'Descrição do site no Google (opcional)',kind:'textarea',wide:true,max:200,placeholder:'Automática: descrição da imobiliária'}
  ];
  const defaults={site_name:appState.tenant.name,tagline:'Encontre o imóvel ideal para você',primary_color:'#0E359D',accent_color:'#FF606A'};
  const g=el('div','studio-form-sections');
- const groups=[['Identidade',['site_name','tagline','primary_color','accent_color']],['Contato',['whatsapp','public_phone','instagram_url','address_text']],['Sobre a imobiliária',['about_text']]];
- for(const [label,keys] of groups){const group=el('section','studio-field-group'),grid=el('div','form-grid');group.append(el('h3','',label));for(const key of keys){const f=fields.find(x=>x.key===key);grid.append(inputField(f,settings[f.key]??defaults[f.key]??''));}group.append(grid);g.append(group);}
+ const groups=[['Identidade',['site_name','tagline','primary_color','accent_color']],['Contato',['whatsapp','public_phone','instagram_url','address_text']],['Sobre a imobiliária',['about_text']],['Otimização para o Google',['seo_title','seo_description']]];
+ for(const [label,keys] of groups){const group=el('section','studio-field-group'),grid=el('div','form-grid');group.append(el('h3','',label));if(label==='Otimização para o Google')group.append(el('p','helper','SEO automático. Preencha somente se desejar personalizar o título e a descrição; isso não garante exibição no Google.'));for(const key of keys){const f=fields.find(x=>x.key===key);grid.append(inputField(f,settings[f.key]??defaults[f.key]??''));}group.append(grid);g.append(group);}
  const feedback=el('div'),save=el('button','primary','Salvar alterações');save.type='submit';
  let uploading=false,saving=false;
  form.append(g,feedback,save);
@@ -1930,7 +1933,7 @@ function websiteScreen(){
    const values=Object.fromEntries(new FormData(form).entries());
    values.whatsapp=String(values.whatsapp||'').replace(/\D/g,'')||null;
    if(values.whatsapp&&!/^[0-9]{10,15}$/.test(values.whatsapp))throw Error('Informe um WhatsApp válido com DDD.');
-   for(const field of ['site_name','tagline','about_text','public_phone','instagram_url','address_text'])values[field]=String(values[field]??'').trim();
+   for(const field of ['site_name','tagline','about_text','public_phone','instagram_url','address_text','seo_title','seo_description'])values[field]=String(values[field]??'').trim();
    for(const field of ['public_phone','instagram_url','address_text'])if(!values[field])values[field]=null;
    if(!values.site_name||!values.tagline)throw Error('Nome e frase principal são obrigatórios.');
    // about_text no banco não pode ser NULL; limpar o campo significa string vazia.
@@ -1995,7 +1998,16 @@ function websiteScreen(){
  });publication.append(pub);
  left.append(media,personal,publication);
  right.append(live.element);columns.append(left,right);div.append(columns);
- div.append(websiteAnalyticsWidget());
+ const seo=panel('Visibilidade no Google','Títulos, descrição, links e sitemap são preparados automaticamente.');
+ const seoStatus=el('div','seo-status-list');
+ for(const [label,ok] of [['Site publicado',Boolean(settings.is_published)],['Imóveis disponíveis e publicados',appState.data.properties.some(x=>x.published&&x.status==='available')],['Descrição da imobiliária',Boolean(settings.about_text?.trim()||settings.seo_description?.trim())],['Imóveis publicados com fotos',appState.data.properties.filter(x=>x.published&&x.status==='available').length>0&&appState.data.properties.filter(x=>x.published&&x.status==='available').every(x=>appState.data.property_images.some(i=>i.property_id===x.id))]]){
+  const item=el('div','seo-check');item.append(el('span','status'+(ok?' ok':''),ok?'Completo':'Pendente'),el('span','',label));seoStatus.append(item);
+ }
+ const meta=seoMeta({name:settings.site_name||appState.tenant.name,about:settings.about_text,tagline:settings.tagline,seo_title:settings.seo_title,seo_description:settings.seo_description});
+ const sample=el('div','seo-search-preview');sample.append(el('small','','Prévia ilustrativa — última configuração salva'),el('span','seo-url',websiteUrl()),el('strong','',meta.title),el('p','',meta.description));
+ const links=el('div','seo-links');for(const [label,href] of [['Abrir sitemap do VILLE',location.origin+'/sitemap.xml'],['Google Search Console','https://search.google.com/search-console/']]){const link=el('a','secondary',label);link.href=href;link.target='_blank';link.rel='noopener noreferrer';links.append(link);}
+ seo.append(seoStatus,sample,links,el('p','helper','A indexação e o posicionamento dependem do Google. O Search Console requer verificação de propriedade; o sitemap atual é compartilhado pelo VILLE.'));
+ div.append(seo,websiteAnalyticsWidget());
  const listings=panel('Imóveis no site','Publique somente os imóveis que deseja mostrar ao público.');
  listings.style.marginTop='18px';
  listings.append(rowsTable(['Imóvel','Cidade','Disponibilidade','Vitrine','Ação'],appState.data.properties,p=>[

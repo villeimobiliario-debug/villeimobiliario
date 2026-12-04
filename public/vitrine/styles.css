@@ -87,3 +87,5 @@ margin-top:30px;font-size:12px;font-weight:750;color:#73829a;flex-wrap:wrap}
 .whatsapp-floating:focus-visible{outline:3px solid #a8eac3;outline-offset:3px}
 .footer.has-floating-whatsapp{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 @media(max-width:490px){.whatsapp-floating{width:54px;height:54px;right:calc(14px + env(safe-area-inset-right,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px))}}
+
+.seo-initial{padding:32px 0}.seo-initial section{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:20px}.seo-initial article{border:1px solid #e2e8f0;padding:16px;border-radius:12px;min-width:0}.seo-initial img{width:100%;height:auto;aspect-ratio:3/2;object-fit:cover}.seo-initial a{color:#0e359d}.property-more{text-decoration:none;display:inline-flex;align-items:center;justify-content:center}

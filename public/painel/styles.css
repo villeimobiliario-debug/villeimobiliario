@@ -802,3 +802,93 @@ border:1px solid #e0e8f6;border-radius:13px;margin-bottom:18px;text-shadow:0 1px
 .lead-source-progress::-webkit-progress-bar{background:#e9eff9;border-radius:12px}
 .lead-source-progress::-webkit-progress-value{background:linear-gradient(90deg,#2856ad,#7fa4e8);border-radius:12px}
 .lead-source-progress::-moz-progress-bar{background:#3164bd;border-radius:12px}
+
+/* VILLE Pequenas Imobiliárias — central diária e importação assistida */
+.day-center{margin:18px 0 24px;padding:24px;border:1px solid #dae5f5;border-radius:18px;background:#fff;box-shadow:0 5px 20px rgba(9,34,87,.045)}
+.day-center-title .eyebrow{color:#4c77b8;font-size:10px;font-weight:850;letter-spacing:1.1px}
+.day-center-title h2{font-size:19px;color:#213f70;letter-spacing:-.5px;margin:8px 0}
+.day-center-title p{color:#8495ae;font-size:12px;margin:0 0 17px}
+.day-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.day-metric{display:flex;flex-direction:column;gap:5px;align-items:flex-start;justify-content:center;text-align:left;border:1px solid #e0e9f7;background:#f6f9ff;border-radius:13px;padding:16px;min-width:0;cursor:pointer;transition:background .2s,border-color .2s}
+.day-metric:hover,.day-metric:focus-visible{background:#ebf2ff;border-color:#9fc0ed}
+.day-metric strong{color:#183e83;font-size:27px;font-weight:850;line-height:1.2}
+.day-metric span{font-size:11px;line-height:1.45;font-weight:680;color:#5e7698}
+.day-action-list{margin-top:21px}
+.day-action-list>h3{font-size:13px;font-weight:820;color:#2e4d7a;margin:0 0 9px}
+.day-task{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:13px 3px;border-bottom:1px solid #edf1f7}
+.day-task:last-child{border-bottom:0}
+.day-task-text{display:flex;flex-direction:column;gap:6px;min-width:0;flex:1}
+.day-task-text strong{color:#294c7f;font-size:12px;line-height:1.4}
+.day-task-text small{color:#8699b3;font-size:11px;line-height:1.5;overflow-wrap:anywhere}
+.day-action{padding:9px 13px;border-radius:9px;border:1px solid #c7d8f0;background:#f6faff;color:#2b5da4;font-size:11px;font-weight:760;min-height:38px;cursor:pointer;white-space:nowrap}
+.day-action:hover,.day-action:focus-visible{background:#e9f2ff;border-color:#85b0ed}
+.day-empty{font-size:12px;color:#7f92af;padding:18px 0}
+
+/* Cadastro rápido: o essencial visível, detalhes sob demanda. */
+.property-more-fields{grid-column:1/-1;margin:3px 0 5px;border:1px solid #dfe8f5;border-radius:12px;padding:3px 16px;background:#f8fbff;min-width:0}
+.property-more-fields summary{cursor:pointer;padding:15px 0;font-size:12px;font-weight:800;color:#3262a9;list-style-position:inside}
+.property-more-fields[open] summary{border-bottom:1px solid #e1e9f5;margin-bottom:13px}
+.property-more-grid{padding:9px 0 16px}
+.cep-lookup{align-self:flex-start;padding:9px 13px;min-height:37px;font-size:11px;margin:3px 0}
+.cep-status{color:#4772a4;font-size:10px;line-height:1.6;font-weight:500}
+.property-duplicate-notice{grid-column:1/-1;display:flex;flex-direction:column;gap:5px;padding:14px;border:1px solid #efd29f;background:#fff9ee;border-radius:10px;color:#976123;font-size:11px;line-height:1.55}
+.property-duplicate-notice strong{color:#865516}
+.property-duplicate-notice[hidden]{display:none}
+.property-camera-control{display:flex;align-items:center;justify-content:center;position:relative;border:1px solid #d5e2f4;border-radius:10px;padding:12px;background:#f2f7ff;color:#2a5a9d;cursor:pointer;font-size:12px;font-weight:740;margin-top:9px;min-height:44px}
+.property-camera-control input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.property-camera-control:focus-within{outline:2px solid #508cdf;outline-offset:2px}
+.property-camera-control:has(input:disabled){opacity:.45;cursor:not-allowed}
+
+/* Importador: prévia, duplicidades e relatórios por linha. */
+.import-dialog{max-width:790px}
+.import-instructions{font-size:12px;line-height:1.6;color:#6980a4;margin:0 0 14px}
+.import-file{display:block;width:100%;padding:13px;margin:14px 0;border:1px dashed #a9bddc;border-radius:10px;background:#f8fbff;font-size:12px;min-height:47px}
+.import-feedback{font-size:12px;color:#3e6caa;line-height:1.6;min-height:24px}
+.import-stats{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.import-stat{font-size:11px;font-weight:750;padding:8px 11px;background:#edf3fd;color:#3c69a7;border-radius:10px}
+.import-preview{max-height:355px;overflow:auto;margin-bottom:15px}
+.import-row{display:flex;flex-direction:column;gap:4px;padding:12px 13px;border:1px solid #e5edf7;border-radius:9px;margin:5px 0;background:#fff}
+.import-row strong{font-size:11px;color:#294f83;overflow-wrap:anywhere}
+.import-row small{font-size:10px;color:#8191ac;line-height:1.5;overflow-wrap:anywhere}
+.import-row[data-status=duplicate]{background:#fffaf0;border-color:#f1dfbd}
+.import-row[data-status=invalid],.import-row[data-status=failed]{background:#fff4f2;border-color:#f0d0ca}
+.import-row[data-status=imported]{background:#eefaf3;border-color:#cfead7}
+.import-errors{background:#fff6f5;padding:12px;border:1px solid #f0d3ce;border-radius:10px;color:#9c4f44;font-size:10px;line-height:1.5}
+.import-dialog>.primary{margin-bottom:5px}
+
+@media(max-width:1100px){.day-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:780px){
+ .content{padding:16px 14px 72px}
+ .day-center{padding:16px;margin:10px 0 20px}
+ .day-task{gap:10px}
+ .day-metric{padding:13px}
+ .day-metric strong{font-size:23px}
+ .day-metric span{font-size:10px}
+ .toolbar>.search{max-width:none;min-width:0;flex:1 1 100%}
+ .toolbar>button{flex:1;min-height:44px}
+ .data-table td,.data-table th{padding:11px 10px}
+ .table-actions{flex-wrap:wrap}
+ .table-actions .tiny{min-height:39px}
+ .dialog{width:min(100%,700px);max-height:calc(100dvh - 20px);padding:20px;border-radius:16px}
+ .dialog-footer{position:sticky;bottom:-20px;padding:13px 0 18px;background:white;z-index:2}
+ .dialog-footer button{min-height:44px}
+ .field input,.field select,.field textarea{min-height:44px;font-size:16px}
+ .page-title h1{font-size:24px}
+}
+@media(max-width:520px){
+ .day-center-title h2{font-size:17px}
+ .day-task{align-items:flex-start}
+ .day-task .day-action{min-height:44px;white-space:normal;max-width:135px;flex-shrink:0}
+ .day-metrics{gap:8px}
+ .day-metric{min-height:89px;padding:12px}
+ .day-metric span{font-size:10px}
+ .form-grid{grid-template-columns:1fr}
+ .form-grid>.field{grid-column:1/-1}
+ .property-more-grid{grid-template-columns:1fr}
+ .dialog{padding:16px;max-height:calc(100dvh - 12px);border-radius:13px}
+ .property-upload-previews{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .site-buttons{flex-wrap:wrap}
+ .import-stats{gap:5px}
+ .import-stat{padding:7px}
+}
+@media(prefers-reduced-motion:reduce){.day-metric{transition:none}}

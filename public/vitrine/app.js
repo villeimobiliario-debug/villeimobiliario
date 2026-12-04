@@ -7,11 +7,12 @@ const mediaUrls=Object.create(null);
 const propertyDeepLink=new URLSearchParams(location.search).get('imovel');
 let previewToken='';
 const $=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=String(text??'');return n;};
-const money=c=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:0}).format(Number(c||0)/100);
+const money=c=>c==null?'Sob consulta':new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(Number(c)/100);
 const types={house:'Casa',apartment:'Apartamento',land:'Terreno',commercial:'Imóvel comercial',rural:'Imóvel rural',other:'Imóvel'};
 const purposes={rent:'Aluguel',sale:'Venda',both:'Venda e aluguel'};
 const safeColor=c=>/^#[0-9A-Fa-f]{6}$/.test(c||'')?c:'#0E359D';
 const photoUrl=path=>path&&mediaUrls[path]||null;
+function accentText(hex){const rgb=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4));return 1.05/(rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722+.05)>=4.5?'#fff':'#111827';}
 const whatsapp=(number,message)=>{
  const n=String(number||'').replace(/\D/g,'');if(n.length<10||n.length>15)return '';
  return 'https://wa.me/'+((n.length===10||n.length===11)?'55'+n:n)+'?text='+encodeURIComponent(message);
@@ -113,14 +114,15 @@ function render(data){
 
  document.documentElement.style.setProperty('--brand',safeColor(site.primary_color));
  document.documentElement.style.setProperty('--accent',safeColor(site.accent_color));
+ document.documentElement.style.setProperty('--accent-text',accentText(safeColor(site.accent_color)));
  document.title=site.name+' | Imóveis para venda e aluguel';
  root.replaceChildren();
  if(preview){root.append($('div','notice',site.published?'PRÉ-VISUALIZAÇÃO DO SITE — As alterações salvas aparecem aqui.':'PRÉ-VISUALIZAÇÃO — Este site ainda não está publicado.'));}
  const header=$('header','header');const headerIn=$('div','container header-inner');
  const logoWrap=$('a','brand');logoWrap.href='#inicio';
  const mark=$('span','brand-mark');const logo=photoUrl(site.logo_path);
- if(logo)mark.append(img(logo,'Logo de '+site.name));else mark.textContent=site.name.slice(0,1).toUpperCase();
- const brandText=$('span','brand-label');brandText.append($('strong','',site.name),$('small','','IMOBILIÁRIA'));logoWrap.append(mark,brandText);
+ if(logo){mark.classList.add('has-logo');const picture=img(logo,'Logo de '+site.name);picture.loading='eager';picture.addEventListener('error',()=>{mark.classList.remove('has-logo');mark.textContent=site.name.slice(0,1).toUpperCase();},{once:true});mark.append(picture);}else mark.textContent=site.name.slice(0,1).toUpperCase();
+ const brandText=$('span','brand-label');brandText.append($('strong','',site.name));logoWrap.append(mark,brandText);
  const nav=$('nav','header-nav');nav.setAttribute('aria-label','Navegação principal');
  for(const [label,dest] of [['Início','#inicio'],['Imóveis','#imoveis'],['Sobre nós','#sobre']]){const a=$('a','',label);a.href=dest;nav.append(a);}
  const contactLink=whatsapp(site.whatsapp,'Olá! Gostaria de mais informações sobre os imóveis.');
@@ -137,10 +139,9 @@ function render(data){
  const hero=$('section','hero');hero.id='inicio';
  const banner=photoUrl(site.banner_path);
  if(banner){hero.classList.add('with-banner');hero.style.backgroundImage='url("'+banner+'")';}
- const heroIn=$('div','container hero-content');heroIn.append($('span','eyebrow','BEM-VINDO À '+site.name.toLocaleUpperCase('pt-BR')),
- $('h1','',site.tagline||'Encontre o imóvel ideal para você.'),
- $('p','','Uma nova forma de descobrir imóveis selecionados para o seu próximo capítulo.'));
- hero.append(heroIn,$('div','hero-deco'));root.append(hero);
+ const heroIn=$('div','container hero-content');heroIn.append($('h1','',site.tagline||'Encontre o imóvel ideal para você.'),
+ $('p','','Encontre imóveis para comprar ou alugar.'));
+ hero.append(heroIn);root.append(hero);
  const form=$('form','container search-bar');const filterData=[
   ['Busca','search','text','Bairro, cidade ou nome'],['Finalidade','purpose','select',['Todas','Comprar','Alugar']],
   ['Tipo de imóvel','type','select',['Todos','Casa','Apartamento','Terreno','Comercial','Rural','Outro']]];
@@ -154,7 +155,7 @@ function render(data){
  const button=$('button','search-button','Buscar imóveis');button.type='submit';form.append(button);root.append(form);
  const section=$('section','section');section.id='imoveis';const inside=$('div','container');
  const heading=$('div','section-heading');const headingText=$('div');
- headingText.append($('span','eyebrow','SEU PRÓXIMO ENDEREÇO'),$('h2','','Encontre seu novo imóvel'),$('p','','Confira as oportunidades disponíveis para você.'));
+ headingText.append($('h2','','Imóveis disponíveis'));
  const badge=$('span','results-badge');heading.append(headingText,badge);
  const cards=$('div','cards');inside.append(heading,cards);section.append(inside);root.append(section);
  const typeTranslation={house:'Casa',apartment:'Apartamento',land:'Terreno',commercial:'Comercial',rural:'Rural',other:'Outro'};
@@ -226,13 +227,14 @@ function render(data){
 }
 function card(p,site){
  const card=$('article','property-card'),media=$('div','property-media'),src=photoUrl(p.photos?.[0]);
- if(src)media.append(img(src,'Imagem do imóvel '+p.title));else media.append($('span','property-noimg','⌂'));
+ if(src){const picture=img(src,'Imagem do imóvel '+p.title);picture.addEventListener('error',()=>picture.replaceWith($('span','property-noimg','⌂')),{once:true});media.append(picture);}else media.append($('span','property-noimg','⌂'));
  media.append($('span','purpose-badge',purposes[p.purpose]||'Imóvel'));card.append(media);
  const body=$('div','property-info');body.append($('span','location',(p.neighborhood?p.neighborhood+', ':'')+(p.city||'')),$('h3','',p.title||'Imóvel'));
  const features=$('div','feature-line');
- for(const [value,label] of [[p.bedrooms,'quartos'],[p.bathrooms,'banheiros'],[p.area,'m²']])if(Number(value)>0)features.append($('span','',value+' '+label));body.append(features);
+ for(const [value,label] of [[p.bedrooms,'quartos'],[p.bathrooms,'banheiros'],[p.parking,'vagas'],[p.area,'m²']])if(Number(value)>0)features.append($('span','',value+' '+label));if(features.childNodes.length)body.append(features);
  const bottom=$('div','property-bottom'),price=$('div','price-meta'),displayPrice=p.purpose==='rent'?p.price_rent:p.price_sale;
- price.append($('small','',p.purpose==='rent'?'Aluguel mensal':p.purpose==='both'?'Preço de venda':'Valor de venda'),$('strong','',money(displayPrice)));
+ price.append($('small','',p.purpose==='rent'?'Aluguel mensal':'Valor de venda'),$('strong','',money(displayPrice)));
+ if(p.purpose==='both'&&p.price_rent!=null)price.append($('small','price-rent-extra','Aluguel: '+money(p.price_rent)+'/mês'));
  const more=$('button','property-more','Ver detalhes');more.type='button';more.addEventListener('click',()=>details(p,site));bottom.append(price,more);body.append(bottom);card.append(body);return card;
 }
 function inquiryForm(p,site){

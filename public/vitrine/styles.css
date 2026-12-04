@@ -47,3 +47,26 @@ margin-top:30px;font-size:12px;font-weight:750;color:#73829a;flex-wrap:wrap}
 .property-media-links{display:flex;flex-wrap:wrap;gap:10px;margin:13px 0}
 .property-extra-link{display:inline-flex;align-items:center;padding:10px 14px;border:1px solid #c8dbf8;background:#f1f7ff;border-radius:9px;color:#174ba5;font-size:12px;font-weight:770;text-decoration:none}
 .property-extra-link:hover{background:#e6f0ff}
+
+/* Vitrine VILLE: fotografia valorizada e catálogo legível */
+.header-inner{height:76px}.brand-mark.has-logo{width:104px;height:58px;background:white;border-radius:0}.brand-mark.has-logo img{object-fit:contain}
+.header-nav{font-size:13px}.header{box-shadow:none}
+.hero{min-height:clamp(340px,36vw,490px);background:linear-gradient(115deg,var(--brand),#132844);isolation:isolate}
+.hero:before{background:linear-gradient(90deg,rgba(7,19,36,.86),rgba(7,19,36,.65) 60%,rgba(7,19,36,.24))}
+.hero:after{display:none}.hero h1{max-width:740px;font-size:clamp(35px,4.6vw,62px);margin:0 0 15px;text-wrap:balance;overflow-wrap:anywhere}
+.hero p{color:#fff;font-size:16px;margin:0}.hero-content{padding:76px 0 100px}
+.search-bar{padding:17px;border-radius:14px;box-shadow:0 12px 40px #10275415}
+.search-button{background:var(--accent);color:var(--accent-text,#111827);font-size:13px}
+.filter input,.filter select{font-size:13px}.section{padding:58px 0 70px}.section-heading h2{margin:0}
+.results-badge{background:transparent;padding:0;color:#586b86;font-weight:600}
+.property-card{box-shadow:none;border-radius:13px;display:flex;flex-direction:column}
+.property-media{aspect-ratio:16/10}.property-info{padding:18px;flex:1;display:flex;flex-direction:column}
+.property-info h3{font-size:18px;margin:7px 0 12px;min-height:0;overflow-wrap:anywhere}
+.property-info .location{font-size:12px;color:#586b86}.feature-line{border:0;padding:4px 0 13px;gap:12px;font-size:12px;color:#586b86}
+.property-bottom{margin-top:auto;align-items:center;flex-wrap:wrap;padding-top:13px}
+.price-meta strong{font-size:clamp(18px,2vw,24px);overflow-wrap:anywhere}
+.price-meta small,.price-rent-extra{font-size:12px;color:#586b86}.price-meta .price-rent-extra{margin-top:5px}
+.property-more{font-size:12px;min-height:40px}.about-panel{background:linear-gradient(135deg,var(--brand),#132844)}
+#inicio,#imoveis,#sobre{scroll-margin-top:90px}
+@media(max-width:730px){.header-inner{height:70px;gap:9px}.brand-mark.has-logo{width:74px;height:46px}.brand-label strong{font-size:15px}.hero{min-height:325px}.hero-content{padding:60px 0 70px}.hero h1{font-size:35px}.hero p{font-size:14px}.hero:before{background:linear-gradient(90deg,rgba(7,19,36,.86),rgba(7,19,36,.6))}.section{padding:42px 0}.search-bar{margin-top:-22px}.property-info{padding:16px}}
+@media(max-width:490px){.brand-mark.has-logo{width:55px;height:44px}.brand{gap:7px}.hero h1{font-size:32px}.filter input,.filter select{font-size:16px}.property-bottom .property-more{min-height:44px}}

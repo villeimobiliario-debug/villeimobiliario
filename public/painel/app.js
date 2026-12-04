@@ -1038,7 +1038,17 @@ function rentalContractDialog(){
    owner_contact_id:v.owner_contact_id,start_on:v.start_on,end_on:v.end_on,
    monthly_rent_cents:toCents(v.monthly_rent),administration_fee_percent:pct,due_day:daynum,
    status:v.status,notes:v.notes||null});
- },'Ao ativar, o sistema gera até 12 mensalidades dentro do prazo do contrato.');
+ },'Ao ativar, são geradas as mensalidades de toda a vigência (até 240 meses).');
+}
+function completeContractCharges(contract){
+ if(!window.confirm('Conferir e completar parcelas deste contrato? As parcelas existentes serão preservadas.'))return;
+ asyncOperation(async()=>{
+  const added=await request('/rest/v1/rpc/agency_generate_contract_charges',{
+   method:'POST',data:{p_contract_id:contract.id}
+  });
+  if(typeof added!=='number')throw Error('Não foi possível confirmar as parcelas.');
+  appState.feedback='Cobranças complementares criadas: '+added;
+ },'Mensalidades conferidas sem duplicações.');
 }
 function activateContract(contract){
  if(contract.status!=='draft')return;
@@ -1069,11 +1079,11 @@ function rentalScreen(){
   return content;
  }
  if(appState.feedback){content.append(el('div','notice',appState.feedback));appState.feedback='';}
- const contracts=panel('Contratos registrados','Até 12 mensalidades geradas automaticamente na ativação.');
+ const contracts=panel('Contratos registrados','Mensalidades geradas para toda a vigência, até 240 meses.');
  contracts.append(rowsTable(['Imóvel','Locatário','Proprietário','Aluguel','Vigência','Situação','Ações'],appState.data.rental_contracts,c=>[
   propertyName(c.property_id),contactName(c.tenant_contact_id),contactName(c.owner_contact_id),money(c.monthly_rent_cents),
   day(c.start_on)+' até '+day(c.end_on),{status:({draft:'Rascunho',active:'Ativo',ended:'Finalizado',cancelled:'Cancelado'})[c.status],ok:c.status==='active'},
-  canEdit&&c.status==='draft'?{actions:[['Ativar',()=>activateContract(c)]]}:'—'
+  canEdit&&c.status==='draft'?{actions:[['Ativar',()=>activateContract(c)]]}:canEdit&&c.status==='active'?{actions:[['Conferir parcelas',()=>completeContractCharges(c)]]}:'—'
  ],"rentalContracts"));content.append(contracts);
  const charges=panel('Cobranças de aluguel','Marque como recebido somente após confirmar o pagamento.');
  charges.style.marginTop='18px';
@@ -1810,8 +1820,10 @@ function propertyGallery(p){
  heading.append(el('h2','','Fotos do imóvel'),el('p','helper',p.title+' · máximo de 12 fotos'));
  const close=el('button','close','×');close.type='button';close.addEventListener('click',()=>overlay.remove());
  head.append(heading,close);dialog.append(head);
- const images=appState.data.property_images.filter(x=>x.property_id===p.id),grid=el('div','property-photo-grid');
- for(const item of images){
+ const images=appState.data.property_images.filter(x=>x.property_id===p.id)
+  .sort((a,b)=>Number(a.position)-Number(b.position)||Date.parse(a.created_at)-Date.parse(b.created_at));
+ const grid=el('div','property-photo-grid');
+ for(const [index,item] of images.entries()){
   const tile=el('div','property-photo');
   const image=el('img');image.alt='Foto cadastrada';tile.append(image);loadAgencyMedia(image,item.storage_path);
   const remove=el('button','tiny','Excluir');remove.type='button';
@@ -1822,7 +1834,24 @@ function propertyGallery(p){
     await request('/storage/v1/object/ville-public-media/'+item.storage_path.split('/').map(encodeURIComponent).join('/'),{method:'DELETE'}).catch(()=>{});
    },'Foto removida.');overlay.remove();
   });
-  tile.append(remove);grid.append(tile);
+  const controls=el('div','photo-order-actions');
+  const movePhoto=direction=>{
+   const next=index+direction;if(next<0||next>=images.length)return;
+   const ids=images.map(x=>x.id);
+   [ids[index],ids[next]]=[ids[next],ids[index]];
+   overlay.remove();
+   asyncOperation(async()=>{
+    const result=await request('/rest/v1/rpc/agency_reorder_property_photos',{
+     method:'POST',data:{p_property_id:p.id,p_image_ids:ids}
+    });
+    if(result!==true)throw Error('A ordem das fotografias não foi confirmada.');
+   },'Ordem das fotografias atualizada.');
+  };
+  const up=el('button','tiny','↑');up.type='button';up.disabled=index===0;
+  up.setAttribute('aria-label','Mover foto para cima');up.addEventListener('click',()=>movePhoto(-1));
+  const down=el('button','tiny','↓');down.type='button';down.disabled=index===images.length-1;
+  down.setAttribute('aria-label','Mover foto para baixo');down.addEventListener('click',()=>movePhoto(1));
+  controls.append(up,down,remove);tile.append(controls);grid.append(tile);
  }
  if(!images.length)grid.append(el('p','helper','Nenhuma foto cadastrada ainda.'));
  const add=el('button','primary','Adicionar foto');add.type='button';add.disabled=images.length>=12;

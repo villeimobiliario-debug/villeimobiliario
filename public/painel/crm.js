@@ -184,3 +184,5 @@ export function createCrmScreen(ctx){
  content.append(board,el('p','helper','Arraste entre as etapas ou utilize o seletor em cada cartão, inclusive no celular.'));
  return content;
 }
+
+export {history as openCrmHistory};

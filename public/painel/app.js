@@ -336,20 +336,39 @@ function panel(title,sub){
  if(sub)text.append(el('p','',sub));
  heading.append(text);p.append(heading);return p;
 }
-function rowsTable(headers,rows,renderCells){
+function rowsTable(headers,rows,renderCells,emptyKey='default'){
  const wrap=el('div','table-wrap'),table=el('table','data-table'),thead=el('thead'),hrow=el('tr'),tbody=el('tbody');
  for(const h of headers)hrow.append(el('th','',h));
  thead.append(hrow);table.append(thead);
  if(headers.length<=3)wrap.classList.add('compact-table');
  if(!rows.length){
+  // Um contexto explícito por tabela evita mensagens incorretas baseadas
+  // em nomes de colunas (ex.: "Data" em lançamentos financeiros).
+  const emptyMessages={
+   default:['Nenhum registro por enquanto','Novas informações aparecerão nesta lista quando forem cadastradas.','dashboard'],
+   search:['Nenhum resultado encontrado','Tente outra palavra ou limpe a busca para visualizar os registros.','dashboard'],
+   recentProperties:['Nenhum imóvel recente','Os imóveis cadastrados aparecerão aqui.','properties'],
+   upcomingVisits:['Nenhuma visita agendada','Os próximos compromissos aparecerão aqui quando forem marcados.','visits'],
+   properties:['Nenhum imóvel cadastrado','Os imóveis da imobiliária aparecerão aqui assim que forem cadastrados.','properties'],
+   contacts:['Nenhum contato cadastrado','Cadastre clientes e proprietários para organizar seus relacionamentos.','contacts'],
+   leads:['Nenhuma oportunidade cadastrada','As oportunidades criadas no CRM ou recebidas pelo site aparecerão aqui.','leads'],
+   visits:['Nenhuma visita cadastrada','Agende uma visita para acompanhar os compromissos com clientes.','visits'],
+   rentalContracts:['Nenhum contrato de locação','Crie um contrato para acompanhar os aluguéis da imobiliária.','rentals'],
+   rentCharges:['Nenhuma cobrança de aluguel','As cobranças aparecerão aqui após a ativação dos contratos de locação.','rentals'],
+   propertySales:['Nenhuma venda registrada','As vendas concluídas e comissões calculadas aparecerão aqui.','sales'],
+   financeEntries:['Nenhum lançamento financeiro','Registre uma receita ou despesa para começar o histórico financeiro.','finance'],
+   ownerPayouts:['Nenhum repasse gerado','Os repasses aparecerão após a confirmação do recebimento dos aluguéis.','finance'],
+   staff:['Nenhum profissional vinculado','Os usuários autorizados da imobiliária aparecerão aqui.','agents'],
+   documents:['Nenhum documento cadastrado','Envie um arquivo e vincule-o a um imóvel ou cliente.','documents'],
+   teamActivity:['Sem atividade da equipe','Os indicadores dos profissionais aparecerão quando houver registros.','agents'],
+   websiteProperties:['Nenhum imóvel para exibir','Cadastre imóveis e escolha quais estarão visíveis na vitrine pública.','website']
+  };
+  const [title,description,iconName]=emptyMessages[emptyKey]||emptyMessages.default;
   const tr=el('tr'),td=el('td','empty');
   td.colSpan=headers.length;
   const state=el('div','empty-state');
-  const msg=headers.includes('Imóvel')?['Ainda não há registros','Cadastre o primeiro imóvel para começar a organizar sua operação.']:
-    headers.includes('Data')?['Agenda tranquila por aqui','As próximas visitas aparecerão neste espaço.']:
-    ['Nada por aqui ainda','Os registros vão aparecer conforme você utilizar este módulo.'];
-  state.append(iconElement(headers.includes('Data')?'visits':headers.includes('Imóvel')?'properties':'dashboard','empty-state-icon'),
-   el('strong','',msg[0]),el('span','',msg[1]));
+  state.append(iconElement(iconName,'empty-state-icon'),
+   el('strong','',title),el('span','',description));
   td.append(state);tr.append(td);tbody.append(tr);
  }
  for(const r of rows){
@@ -502,9 +521,9 @@ function dashboard(){
  const two=el('div','two dashboard-lists'),recent=panel('Imóveis recentes','Últimos imóveis adicionados ao seu portfólio'),
        upcomingPanel=panel('Próximas visitas','Compromissos organizados por data');
  const recentRows=appState.data.properties.slice(0,6);
- recent.append(rowsTable(['Imóvel','Cidade','Situação'],recentRows,p=>[p.title,p.city,{status:statuses[p.status]||p.status,ok:p.status==='available'}]));
+ recent.append(rowsTable(['Imóvel','Cidade','Situação'],recentRows,p=>[p.title,p.city,{status:statuses[p.status]||p.status,ok:p.status==='available'}],"recentProperties"));
  const visits=appState.data.visits.filter(v=>v.status==='scheduled'&&new Date(v.scheduled_at)>=new Date()).sort((a,b)=>new Date(a.scheduled_at)-new Date(b.scheduled_at)).slice(0,6);
- upcomingPanel.append(rowsTable(['Data','Imóvel','Cliente'],visits,v=>[dateTime(v.scheduled_at),propertyName(v.property_id),contactName(v.contact_id)]));
+ upcomingPanel.append(rowsTable(['Data','Imóvel','Cliente'],visits,v=>[dateTime(v.scheduled_at),propertyName(v.property_id),contactName(v.contact_id)],"upcomingVisits"));
  const recentFooter=el('button','panel-link');recentFooter.append(document.createTextNode('Ver todos os imóveis '),iconElement('arrow'));
  recentFooter.addEventListener('click',()=>switchTo('properties'));recent.append(recentFooter);
  const visitFooter=el('button','panel-link');visitFooter.append(document.createTextNode('Abrir agenda '),iconElement('arrow'));
@@ -544,15 +563,15 @@ function listScreen(kind){
   const action=r=>({actions:kind==='properties'?[['Editar',()=>openForm(kind,r)],['Histórico',()=>showHistory(r)]]:[['Editar',()=>openForm(kind,r)]]});
   if(kind==='properties')holder.replaceChildren(rowsTable(['Imóvel','Tipo','Finalidade','Localização','Preço','Situação','Site','Ações'],data,r=>[
    r.title,types[r.property_type],r.purpose==='both'?'Venda e aluguel':r.purpose==='rent'?'Aluguel':'Venda',r.city,
-   r.purpose==='rent'?money(r.rental_price_cents):money(r.sale_price_cents),{status:statuses[r.status],ok:r.status==='available'},{status:r.published?'Publicado':'Oculto',ok:r.published},writable?{actions:[['Editar',()=>openForm(kind,r)],['Fotos',()=>propertyGallery(r)],['Histórico',()=>showHistory(r)],[r.published?'Ocultar do site':'Publicar no site',()=>togglePropertyPublish(r)]]}:'—']));
+   r.purpose==='rent'?money(r.rental_price_cents):money(r.sale_price_cents),{status:statuses[r.status],ok:r.status==='available'},{status:r.published?'Publicado':'Oculto',ok:r.published},writable?{actions:[['Editar',()=>openForm(kind,r)],['Fotos',()=>propertyGallery(r)],['Histórico',()=>showHistory(r)],[r.published?'Ocultar do site':'Publicar no site',()=>togglePropertyPublish(r)]]}:'—'],term ? 'search' : 'properties'));
   if(kind==='contacts')holder.replaceChildren(rowsTable(['Nome','Perfil','Contato','Cadastro','Ações'],data,r=>[
    r.full_name,({lead:'Interessado',buyer:'Comprador',tenant:'Locatário',owner:'Proprietário',other:'Outro'})[r.kind]||r.kind,
-   r.phone||r.email||'—',day(r.created_at),action(r)]));
+   r.phone||r.email||'—',day(r.created_at),action(r)],term ? 'search' : 'contacts'));
   if(kind==='leads')holder.replaceChildren(rowsTable(['Cliente','Imóvel','Etapa','Origem','Cadastro','Ações'],data,r=>[
-   contactName(r.contact_id),propertyName(r.property_id),{status:statuses[r.stage],ok:r.stage==='won'},r.source,day(r.created_at),action(r)]));
+   contactName(r.contact_id),propertyName(r.property_id),{status:statuses[r.stage],ok:r.stage==='won'},r.source,day(r.created_at),action(r)],term ? 'search' : 'leads'));
   if(kind==='visits')holder.replaceChildren(rowsTable(['Data','Cliente','Imóvel','Situação','Ações'],data,r=>[
    dateTime(r.scheduled_at),contactName(r.contact_id),propertyName(r.property_id),
-   {status:statuses[r.status],ok:r.status==='completed',warn:r.status==='cancelled'},action(r)]));
+   {status:statuses[r.status],ok:r.status==='completed',warn:r.status==='cancelled'},action(r)],term ? 'search' : 'visits'));
  }
  search.addEventListener('input',draw);draw();return content;
 }
@@ -1010,7 +1029,7 @@ function rentalScreen(){
   propertyName(c.property_id),contactName(c.tenant_contact_id),contactName(c.owner_contact_id),money(c.monthly_rent_cents),
   day(c.start_on)+' até '+day(c.end_on),{status:({draft:'Rascunho',active:'Ativo',ended:'Finalizado',cancelled:'Cancelado'})[c.status],ok:c.status==='active'},
   canEdit&&c.status==='draft'?{actions:[['Ativar',()=>activateContract(c)]]}:'—'
- ]));content.append(contracts);
+ ],"rentalContracts"));content.append(contracts);
  const charges=panel('Cobranças de aluguel','Marque como recebido somente após confirmar o pagamento.');
  charges.style.marginTop='18px';
  charges.append(rowsTable(['Imóvel','Vencimento','Valor','Situação','Ações'],appState.data.rent_charges,c=>[
@@ -1018,7 +1037,7 @@ function rentalScreen(){
   day(c.due_on),money(c.amount_cents),
   {status:c.status==='paid'?'Recebido':c.status==='cancelled'?'Cancelado':'A receber',ok:c.status==='paid',warn:c.status==='open'&&new Date(c.due_on)<new Date()},
   canEdit&&c.status==='open'?{actions:[['Confirmar pagamento',()=>markChargePaid(c)]]}:'—'
- ]));content.append(charges);return content;
+ ],"rentCharges"));content.append(charges);return content;
 }
 function financialEntryDialog(){
  dialogForm('Novo lançamento financeiro',[
@@ -1074,7 +1093,7 @@ function salesScreen(){
  p.append(rowsTable(['Imóvel','Comprador','Corretor','Valor','Comissão','Data'],sales,s=>[
   propertyName(s.property_id),contactName(s.buyer_contact_id),
   appState.data.staff.find(a=>a.user_id===s.agent_user_id)?.email||'Não informado',
-  money(s.sale_price_cents),money(s.commission_cents),day(s.sold_on)]));
+  money(s.sale_price_cents),money(s.commission_cents),day(s.sold_on)],"propertySales"));
  content.append(p);
  content.append(el('p','tip','O volume de vendas não equivale à receita da imobiliária. Comissões são valores calculados, sem comprovação de recebimento.'));
  return content;
@@ -1099,13 +1118,13 @@ function financeScreen(){
  entries.style.marginTop='17px';
  entries.append(rowsTable(['Data','Tipo','Categoria','Descrição','Valor'],appState.data.finance_entries,r=>[
   day(r.occurred_on),r.direction==='income'?'Receita':'Despesa',r.category,r.description,money(r.amount_cents)
- ]));content.append(entries);
+ ],"financeEntries"));content.append(entries);
  const payout=panel('Repasses aos proprietários','Gerados automaticamente após o recebimento de um aluguel.');payout.style.marginTop='17px';
  payout.append(rowsTable(['Proprietário','Bruto','Administração','Líquido','Situação','Ação'],appState.data.owner_payouts,r=>[
   contactName(r.owner_contact_id),money(r.gross_cents),money(r.administration_fee_cents),money(r.net_cents),
   {status:r.status==='paid'?'Pago':'Pendente',ok:r.status==='paid'},
   r.status==='pending'?{actions:[['Confirmar repasse',()=>markPayoutPaid(r)]]}:'—'
- ]));content.append(payout);
+ ],"ownerPayouts"));content.append(payout);
  content.append(el('p','tip','Este módulo registra movimentações e repasses; não faz transferências bancárias, Pix nem conciliação automática.'));
  return content;
 }
@@ -1133,7 +1152,7 @@ function agentsScreen(){
  p.append(rowsTable(['E-mail','Função','Vinculado em','Ações'],appState.data.staff,r=>[
   r.email,({owner:'Proprietário',manager:'Gestor',agent:'Corretor'})[r.role]||r.role,
   day(r.created_at),owner&&r.role!=='owner'?{actions:[['Remover',()=>removeStaff(r)]]}:'—'
- ]));content.append(p);
+ ],"staff"));content.append(p);
  content.append(el('p','tip','Para adicionar um profissional, ele deve primeiro se cadastrar na página de acesso e confirmar o e-mail. Cada pessoa usa sua própria senha.'));
  return content;
 }
@@ -1146,7 +1165,7 @@ function documentsScreen(){
  p.append(rowsTable(['Documento','Imóvel','Cliente','Data','Ação'],appState.data.documents,d=>[
   d.title,propertyName(d.property_id),contactName(d.contact_id),day(d.created_at),
   {actions:[['Abrir',()=>openDocument(d)]]}
- ]));content.append(p);return content;
+ ],"documents"));content.append(p);return content;
 }
 function openDocumentDialog(){
  const overlay=el('div','overlay'),dialog=el('div','dialog'),head=el('header'),intro=el('div');
@@ -1231,7 +1250,7 @@ function reportsScreen(){
      appState.data.leads.filter(x=>x.created_by===member.user_id).length,
      appState.data.visits.filter(x=>x.created_by===member.user_id).length,
      sales.length,money(sales.reduce((sum,x)=>sum+Number(x.commission_cents),0))];
-   }));
+   },"teamActivity"));
   content.append(performance);
  }
  if(manager){
@@ -1735,7 +1754,7 @@ function websiteScreen(){
   p.title,p.city,{status:statuses[p.status]||p.status,ok:p.status==='available'},
   {status:p.published?'Publicado':'Oculto',ok:p.published},
   {actions:[['Fotos',()=>propertyGallery(p)],[p.published?'Ocultar':'Publicar',()=>togglePropertyPublish(p)]]}
- ]));div.append(listings);return div;
+ ],"websiteProperties"));div.append(listings);return div;
 }
 function propertyGallery(p){
  if(!['owner','manager'].includes(appState.member.role))return;

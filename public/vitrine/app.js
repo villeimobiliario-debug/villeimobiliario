@@ -275,6 +275,19 @@ function details(p,site){
  const body=$('div','modal-body');body.append($('span','eyebrow',purposes[p.purpose]||'IMÓVEL'),$('h2','',p.title),$('p','',p.city+(p.neighborhood?', '+p.neighborhood:'')));
  const meta=$('div','detail-meta');for(const [v,label] of [[p.bedrooms,'quartos'],[p.bathrooms,'banheiros'],[p.parking,'vagas'],[p.area,'m²']])if(Number(v)>0)meta.append($('span','',v+' '+label));
  body.append(meta,$('p','',p.description||'Fale com nossa equipe para conhecer mais detalhes.'));
+ if(p.listing_code)body.append($('p','property-reference','Referência: '+p.listing_code));
+ const costs=$('div','detail-extra-costs');
+ if(Number(p.condominium)>0)costs.append($('span','','Condomínio: '+money(p.condominium)+'/mês'));
+ if(Number(p.iptu_monthly)>0)costs.append($('span','','IPTU: '+money(p.iptu_monthly)+'/mês'));
+ if(costs.children.length)body.append(costs);
+ const mediaLinks=$('div','property-media-links');
+ for(const [url,label] of [[p.video_url,'Assistir ao vídeo'],[p.virtual_tour_url,'Acessar tour virtual']]){
+  if(typeof url!=='string'||!/^https:\/\/[^\s]+$/i.test(url))continue;
+  const link=$('a','property-extra-link',label);
+  link.href=url;link.target='_blank';link.rel='noopener noreferrer';
+  mediaLinks.append(link);
+ }
+ if(mediaLinks.children.length)body.append(mediaLinks);
  const bottom=$('div','modal-details-footer');bottom.append($('strong','',money(p.purpose==='rent'?p.price_rent:p.price_sale)));
  const link=whatsapp(site.whatsapp,propertyContactMessage(p));
  if(link){

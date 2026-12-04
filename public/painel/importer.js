@@ -321,8 +321,8 @@ export function openImportWizard(ctx,kind){
   feedback.textContent=ok+' registro(s) importado(s) · '+failed+' falha(s). '+(failed?'Confira os erros abaixo.':'Importação concluída.');
   render();save.disabled=true;
   if(errors.length){const errList=el('div','import-errors');for(const error of errors.slice(0,20))errList.append(el('p','',error));preview.prepend(errList);}
-  try{await ctx.reloadData();}catch{feedback.textContent+=' Recarregue o painel para atualizar a lista.';}
   appState.feedback='Importação: '+ok+' cadastrado(s), '+failed+' não importado(s).';
+  try{await ctx.reloadData();ctx.renderSection();}catch{feedback.textContent+=' Recarregue o painel para atualizar a lista.';}
  });
  overlay.addEventListener('click',e=>{if(e.target===overlay&&!busy)overlay.remove();});
  overlay.addEventListener('keydown',e=>{if(e.key==='Escape'&&!busy)overlay.remove();});

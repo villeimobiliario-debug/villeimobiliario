@@ -1,7 +1,9 @@
 import {config} from '../config.js';
+import {createCrmScreen,crmPending} from './crm.js';
+import {editContactProfile,showContactMatches} from './matching.js';
 const root=document.querySelector('#app');
 const tokenKey='ville_agency_session_v1';
-const appState={session:null,user:null,member:null,tenant:null,subscription:null,section:'dashboard',dataTruncated:[],data:{properties:[],contacts:[],leads:[],visits:[],rental_contracts:[],rent_charges:[],owner_payouts:[],finance_entries:[],property_events:[],documents:[],property_sales:[],staff:[],website:null,property_images:[]},feedback:''};
+const appState={session:null,user:null,member:null,tenant:null,subscription:null,section:'dashboard',dataTruncated:[],data:{properties:[],contacts:[],leads:[],visits:[],rental_contracts:[],rent_charges:[],owner_payouts:[],finance_entries:[],property_events:[],documents:[],property_sales:[],staff:[],website:null,property_images:[],lead_activities:[],contact_search_profiles:[],lead_routing:null},feedback:''};
 const navigation=[
  ['dashboard','Visão geral'],['properties','Imóveis'],['contacts','Clientes e proprietários'],
  ['leads','CRM de interessados'],['visits','Agenda de visitas'],['sales','Vendas e comissões'],['rentals','Locações e contratos'],
@@ -256,17 +258,19 @@ async function listComplete(table){
  return {rows,truncated:extra.length>0};
 }
 async function reloadData(){
- const tables=['properties','contacts','leads','visits','rental_contracts','rent_charges','owner_payouts','finance_entries','property_events','documents','property_sales','property_images'];
- const [entries,websiteRows,staff]=await Promise.all([
+ const tables=['properties','contacts','leads','visits','rental_contracts','rent_charges','owner_payouts','finance_entries','property_events','documents','property_sales','property_images','lead_activities','contact_search_profiles'];
+ const [entries,websiteRows,staff,routingRows]=await Promise.all([
   Promise.all(tables.map(listComplete)),
   list('tenant_websites','*','limit=1'),
   ['owner','manager'].includes(appState.member.role)?
-   request('/rest/v1/rpc/agency_staff_list',{method:'POST',data:{p_tenant_id:appState.tenant.id}}):Promise.resolve([])
+   request('/rest/v1/rpc/agency_staff_list',{method:'POST',data:{p_tenant_id:appState.tenant.id}}):Promise.resolve([]),
+  list('lead_routing_settings','*','limit=1')
  ]);
  tables.forEach((name,i)=>{appState.data[name]=entries[i].rows;});
  appState.dataTruncated=tables.filter((name,i)=>entries[i].truncated);
  appState.data.website=websiteRows[0]||null;
  appState.data.staff=staff;
+ appState.data.lead_routing=routingRows[0]||null;
 }
 async function logout(){
  const token=appState.session?.access_token;
@@ -541,7 +545,15 @@ function dashboard(){
 }
 function propertyName(id){return appState.data.properties.find(x=>x.id===id)?.title||'—';}
 function contactName(id){return appState.data.contacts.find(x=>x.id===id)?.full_name||'—';}
+function crmContext(){
+ return {appState,el,sectionHeading,contactName,propertyName,openForm,mutate,request,
+  reloadData,renderSection,asyncOperation,dialogForm,toCents,moneyInput,money,day};
+}
+function crmScreen(){return createCrmScreen(crmContext());}
+function profileContext(){return {appState,el,dialogForm,mutate,toCents,moneyInput,money,day};}
+
 function listScreen(kind){
+ if(kind==='leads')return crmScreen();
  const meta={
   properties:['Imóveis','Cadastre e organize propriedades para venda e locação.'],
   contacts:['Clientes e proprietários','Centralize seus contatos e relacionamentos.'],
@@ -560,7 +572,9 @@ function listScreen(kind){
  function draw(){
   const term=search.value.trim().toLocaleLowerCase('pt-BR');
   const data=appState.data[kind].filter(r=>Object.values(r).some(v=>typeof v==='string'&&v.toLocaleLowerCase('pt-BR').includes(term)));
-  const action=r=>({actions:kind==='properties'?[['Editar',()=>openForm(kind,r)],['Histórico',()=>showHistory(r)]]:[['Editar',()=>openForm(kind,r)]]});
+  const action=r=>({actions:kind==='properties'?[['Editar',()=>openForm(kind,r)],['Histórico',()=>showHistory(r)]]:
+   kind==='contacts'?[['Editar',()=>openForm(kind,r)],['Perfil de busca',()=>editContactProfile(profileContext(),r)],['Imóveis compatíveis',()=>showContactMatches(profileContext(),r)]]:
+   [['Editar',()=>openForm(kind,r)]]});
   if(kind==='properties')holder.replaceChildren(rowsTable(['Imóvel','Tipo','Finalidade','Localização','Preço','Situação','Site','Ações'],data,r=>[
    r.title,types[r.property_type],r.purpose==='both'?'Venda e aluguel':r.purpose==='rent'?'Aluguel':'Venda',r.city,
    r.purpose==='rent'?money(r.rental_price_cents):money(r.sale_price_cents),{status:statuses[r.status],ok:r.status==='available'},{status:r.published?'Publicado':'Oculto',ok:r.published},writable?{actions:[['Editar',()=>openForm(kind,r)],['Fotos',()=>propertyGallery(r)],['Histórico',()=>showHistory(r)],[r.published?'Ocultar do site':'Publicar no site',()=>togglePropertyPublish(r)]]}:'—'],term ? 'search' : 'properties'));
@@ -597,15 +611,21 @@ function schema(kind,row){
   {key:'title',label:'Título do imóvel',required:true,wide:true},
   {key:'property_type',label:'Tipo do imóvel',kind:'select',options:Object.entries(types)},
   {key:'purpose',label:'Finalidade',kind:'select',options:[['sale','Venda'],['rent','Aluguel'],['both','Venda e aluguel']]},
+  {key:'listing_code',label:'Código de referência',placeholder:'EX.: AP-001',max:30},
+  {key:'postal_code',label:'CEP',placeholder:'Somente números',max:9},
   {key:'city',label:'Cidade',required:true},
   {key:'neighborhood',label:'Bairro'},
   {key:'sale_price',label:'Valor de venda (R$)',placeholder:'Ex.: 250000,00'},
   {key:'rental_price',label:'Aluguel mensal (R$)',placeholder:'Ex.: 1500,00'},
+  {key:'condominium_fee',label:'Condomínio mensal (R$)',placeholder:'Ex.: 550,00'},
+  {key:'iptu_monthly',label:'IPTU mensal (R$)',placeholder:'Ex.: 125,00'},
   {key:'bedrooms',label:'Quartos',kind:'number'},
   {key:'bathrooms',label:'Banheiros',kind:'number'},
   {key:'parking_spaces',label:'Vagas',kind:'number'},
   {key:'area_m2',label:'Área (m²)',kind:'number'},
   {key:'status',label:'Situação',kind:'select',options:Object.entries(statuses).filter(([k])=>['available','reserved','rented','sold','inactive'].includes(k))},
+  {key:'video_url',label:'Link de vídeo (HTTPS)',wide:true,max:500},
+  {key:'virtual_tour_url',label:'Tour virtual (HTTPS)',wide:true,max:500},
   {key:'description',label:'Descrição',kind:'textarea',wide:true}
  ];
  if(kind==='contacts')return [
@@ -615,13 +635,24 @@ function schema(kind,row){
   {key:'email',label:'E-mail',kind:'email'},
   {key:'notes',label:'Observações',kind:'textarea',wide:true}
  ];
- if(kind==='leads')return [
-  {key:'contact_id',label:'Cliente ou interessado',kind:'select',options:contactOptions,required:true,wide:true},
-  {key:'property_id',label:'Imóvel',kind:'select',options:propertyOptions,wide:true},
-  {key:'stage',label:'Etapa da negociação',kind:'select',options:[['new','Novo'],['contacted','Em contato'],['visit','Visita'],['proposal','Proposta'],['won','Concluído'],['lost','Perdido']]},
-  {key:'source',label:'Origem',kind:'select',options:[['manual','Manual'],['site','Site'],['whatsapp','WhatsApp'],['other','Outro']]},
-  {key:'notes',label:'Observações',kind:'textarea',wide:true}
- ];
+ if(kind==='leads'){
+  const owners=[['','Sem responsável']];
+  if(['owner','manager'].includes(appState.member.role)){
+   for(const member of appState.data.staff)owners.push([member.user_id,member.email]);
+  }else owners.push([appState.user.id,appState.user.email||'Minha conta']);
+  const fields=[
+   {key:'contact_id',label:'Cliente ou interessado',kind:'select',options:contactOptions,required:true,wide:true},
+   {key:'property_id',label:'Imóvel',kind:'select',options:propertyOptions,wide:true},
+   {key:'stage',label:'Etapa da negociação',kind:'select',options:[['new','Novo'],['contacted','Em contato'],['visit','Visita'],['proposal','Proposta'],['won','Concluído'],['lost','Perdido']]},
+   {key:'source',label:'Origem',kind:'select',options:[['manual','Manual'],['site','Site'],['whatsapp','WhatsApp'],['other','Outro']]},
+   {key:'priority',label:'Prioridade',kind:'select',options:[['low','Baixa'],['normal','Normal'],['high','Alta']]},
+   {key:'next_action_at',label:'Próximo retorno',kind:'datetime-local',wide:true},
+   {key:'notes',label:'Observações',kind:'textarea',wide:true}
+  ];
+  if(['owner','manager'].includes(appState.member.role))fields.splice(4,0,
+   {key:'assigned_to',label:'Responsável pelo atendimento',kind:'select',options:owners,wide:true});
+  return fields;
+ }
  return [
   {key:'contact_id',label:'Cliente',kind:'select',options:contactOptions,required:true,wide:true},
   {key:'property_id',label:'Imóvel',kind:'select',options:propertyOptions,required:true,wide:true},
@@ -788,11 +819,14 @@ function openForm(kind,row=null){
  h.append(headline,close);dialog.append(h);
  const form=el('form'),grid=el('div','form-grid'),errors=el('div');
  const fields=schema(kind,row),defaults={property_type:'house',purpose:'sale',status:kind==='properties'?'available':'scheduled',
- bedrooms:0,bathrooms:0,parking_spaces:0,kind:'lead',stage:'new',source:'manual'};
+ bedrooms:0,bathrooms:0,parking_spaces:0,kind:'lead',stage:'new',source:'manual',priority:'normal'};
  for(const field of fields){
   let value=row?.[field.key]??defaults[field.key]??'';
   if(field.key==='sale_price')value=moneyInput(row?.sale_price_cents);
   if(field.key==='rental_price')value=moneyInput(row?.rental_price_cents);
+  if(field.key==='condominium_fee')value=moneyInput(row?.condominium_fee_cents);
+  if(field.key==='iptu_monthly')value=moneyInput(row?.iptu_monthly_cents);
+  if(field.key==='next_action_at'&&value)value=localDateTimeValue(value);
   if(field.key==='scheduled_at'&&value)value=localDateTimeValue(value);
   grid.append(inputField(field,value));
  }
@@ -825,13 +859,24 @@ function openForm(kind,row=null){
    if(kind==='properties'){
     data.sale_price_cents=toCents(data.sale_price,true);
     data.rental_price_cents=toCents(data.rental_price,true);
-    delete data.sale_price;delete data.rental_price;
+    data.condominium_fee_cents=toCents(data.condominium_fee,true);
+    data.iptu_monthly_cents=toCents(data.iptu_monthly,true);
+    delete data.sale_price;delete data.rental_price;delete data.condominium_fee;delete data.iptu_monthly;
     if((data.purpose==='sale'||data.purpose==='both')&&data.sale_price_cents==null)throw Error('Informe o valor de venda.');
     if((data.purpose==='rent'||data.purpose==='both')&&data.rental_price_cents==null)throw Error('Informe o valor mensal do aluguel.');
     for(const key of ['bedrooms','bathrooms','parking_spaces'])data[key]=Number(data[key]||0);
     data.area_m2=data.area_m2?Number(data.area_m2):null;
+    data.listing_code=data.listing_code?.trim().toUpperCase()||null;
+    data.postal_code=data.postal_code?.replace(/\D/g,'')||null;
+    if(data.postal_code&&data.postal_code.length!==8)throw Error('Informe um CEP de 8 dígitos.');
+    for(const key of ['video_url','virtual_tour_url']){
+     if(data[key]&&(!data[key].startsWith('https://')||data[key].length>500))throw Error('Os links de vídeo e tour virtual devem usar HTTPS.');
+    }
    }
-   if(kind==='leads'&&!data.property_id)data.property_id=null;
+   if(kind==='leads'){
+    if(!data.property_id)data.property_id=null;
+    if(data.next_action_at)data.next_action_at=new Date(data.next_action_at).toISOString();
+   }
    if(kind==='visits')data.scheduled_at=new Date(data.scheduled_at).toISOString();
    for(const k of Object.keys(data))if(data[k]==='')data[k]=null;
    // Primeiro confirma o imóvel no banco, depois associa as fotos ao ID persistido.

@@ -1306,14 +1306,29 @@ function reportsScreen(){
   line.append(el('span','',title),el('strong','',leads.filter(l=>l.stage===k).length));p.append(line);
  }
  content.append(p);
+ const sourcePanel=panel('Origem dos interessados','Contagem por origem informada no cadastro ou na captação pelo site.');
+ sourcePanel.style.marginTop='17px';
+ const sources=[['site','Site da imobiliária'],['whatsapp','WhatsApp'],['manual','Cadastro manual'],['other','Outras origens']];
+ for(const [key,label] of sources){
+  const count=leads.filter(x=>x.source===key).length;
+  const line=el('div','lead-source-row');
+  const text=el('div','lead-source-label');
+  text.append(el('span','',label),el('strong','',String(count)));
+  const progress=el('progress','lead-source-progress');
+  progress.max=Math.max(1,leads.length);progress.value=count;
+  progress.setAttribute('aria-label',label+': '+count+' de '+leads.length+' oportunidades');
+  line.append(text,progress);sourcePanel.append(line);
+ }
+ content.append(sourcePanel);
  if(manager){
-  const performance=panel('Atividade da equipe','Contagem de registros por criador; vendas vinculadas ao corretor.');
+  const performance=panel('Atividade da equipe','Atendimentos atribuídos, retornos pendentes e vendas vinculadas a cada profissional.');
   performance.style.marginTop='17px';
-  performance.append(rowsTable(['Profissional','CRM registrados','Visitas cadastradas','Vendas atribuídas','Comissões calculadas'],
+  performance.append(rowsTable(['Profissional','Leads atribuídos','Retornos atrasados','Visitas cadastradas','Vendas atribuídas','Comissões calculadas'],
    appState.data.staff,member=>{
     const sales=appState.data.property_sales.filter(x=>x.agent_user_id===member.user_id);
-    return [member.email,
-     appState.data.leads.filter(x=>x.created_by===member.user_id).length,
+    const assigned=appState.data.leads.filter(x=>x.assigned_to===member.user_id);
+    return [member.email,assigned.length,
+     assigned.filter(x=>!['won','lost'].includes(x.stage)&&x.next_action_at&&Date.parse(x.next_action_at)<Date.now()).length,
      appState.data.visits.filter(x=>x.created_by===member.user_id).length,
      sales.length,money(sales.reduce((sum,x)=>sum+Number(x.commission_cents),0))];
    },"teamActivity"));

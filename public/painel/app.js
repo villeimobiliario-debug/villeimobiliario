@@ -1252,10 +1252,18 @@ function websiteUrl(preview=false){
 }
 async function loadAgencyMedia(image,path){
  if(!path||!String(path).startsWith(appState.tenant.id+'/'))return;
+ let failed=false;
+ const unavailable=()=>{
+  if(failed||!image.isConnected)return;
+  failed=true;
+  image.replaceWith(el('span','image-fetch-error','Imagem indisponível. Atualize a página para tentar novamente.'));
+ };
+ image.addEventListener('error',unavailable,{once:true});
  try{
   const response=await request('/functions/v1/website-media',{method:'POST',data:{slug:appState.tenant.slug,preview:true,paths:[path]}});
-  if(response?.urls?.[path]&&image.isConnected)image.src=response.urls[path];
- }catch{}
+  if(!response?.urls?.[path])throw Error('Não foi possível autorizar a imagem.');
+  if(image.isConnected)image.src=response.urls[path];
+ }catch{unavailable();}
 }
 function mediaUrl(){return '';}
 function colorContrastWithWhite(hex){
@@ -1274,15 +1282,23 @@ async function saveWebsite(patch){
  if(!Array.isArray(res)||res.length!==1)throw Error('Não foi possível confirmar a atualização do site.');
  appState.data.website=res[0];
 }
+function websitePublicationChecklist(website=appState.data.website,properties=appState.data.properties){
+ const info=website||{};
+ return [
+  ['Nome da imobiliária',Boolean(info.site_name?.trim())],
+  ['Logomarca',Boolean(info.logo_path)],
+  ['Banner principal',Boolean(info.banner_path)],
+  ['WhatsApp com DDD',/^[0-9]{10,15}$/.test(String(info.whatsapp||''))],
+  ['Imóvel disponível e publicado',properties.some(p=>p.published&&p.status==='available')]
+ ];
+}
 async function publishWebsite(published){
  if(!published){
-  const website=appState.data.website||{},issues=[];
-  if(!website.site_name?.trim())issues.push('nome da imobiliária');
-  if(!website.logo_path)issues.push('logomarca');
-  if(!website.banner_path)issues.push('banner principal');
-  if(!website.whatsapp||!/^[0-9]{10,15}$/.test(website.whatsapp))issues.push('WhatsApp válido');
-  if(!appState.data.properties.some(p=>p.published&&p.status==='available'))issues.push('ao menos um imóvel disponível e marcado para publicação');
-  if(issues.length){appState.feedback='Antes de publicar, configure: '+issues.join(', ')+'.';renderSection();return;}
+  const missing=websitePublicationChecklist().filter(([,ok])=>!ok).map(([label])=>label);
+  if(missing.length){
+   appState.feedback='Para publicar, complete: '+missing.join(', ')+'. Salve as alterações e tente novamente.';
+   renderSection();return;
+  }
  }
  if(!window.confirm(published?'Despublicar o site da imobiliária?':'Publicar o site da imobiliária agora?'))return;
  await asyncOperation(()=>saveWebsite({is_published:!published}),published?'Site despublicado.':'Site publicado com sucesso.');
@@ -1694,6 +1710,14 @@ function websiteScreen(){
  }
  const publication=panel('Publicação','O visitante só vê o site quando estiver publicado.');
  publication.style.marginTop='17px';
+ const checks=el('div','site-publish-checklist');
+ checks.append(el('strong','','Antes de publicar, confira:'));
+ for(const [name,ok] of websitePublicationChecklist()){
+  const line=el('div','site-publish-item'+(ok?' ready':' missing'));
+  line.append(el('span','',ok?'✓':'!'),el('span','',name));
+  checks.append(line);
+ }
+ publication.append(checks);
  const pub=el('button',settings.is_published?'secondary':'primary',settings.is_published?'Despublicar site':'Publicar meu site');
  pub.type='button';pub.addEventListener('click',()=>{
   if(hasUnsaved()){

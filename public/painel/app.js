@@ -1,5 +1,6 @@
 import {config} from '../config.js';
 import {youtubeId,filterTutorials} from '../tutorials.js';
+import {createFinancingScreen} from './financing.js';
 import {createCrmScreen,openCrmHistory} from './crm.js';
 import {createDayCenter,whatsappUrl,openWhatsApp} from './workflow.js';
 import {attachPropertyAssist,findPropertyDuplicates} from './property-assist.js';
@@ -10,7 +11,7 @@ const tokenKey='ville_agency_session_v1';
 const appState={session:null,user:null,member:null,tenant:null,subscription:null,section:'dashboard',dataTruncated:[],data:{properties:[],contacts:[],leads:[],visits:[],rental_contracts:[],rent_charges:[],owner_payouts:[],finance_entries:[],property_events:[],documents:[],property_sales:[],staff:[],website:null,property_images:[],lead_activities:[],contact_search_profiles:[],lead_routing:null},feedback:''};
 const navigation=[
  ['dashboard','Visão geral'],['properties','Imóveis'],['contacts','Clientes e proprietários'],
- ['leads','CRM de interessados'],['visits','Agenda de visitas'],['sales','Vendas e comissões'],['rentals','Locações e contratos'],
+ ['leads','CRM de interessados'],['visits','Agenda de visitas'],['sales','Vendas e comissões'],['financing','Simulador de financiamento'],['rentals','Locações e contratos'],
  ['finance','Financeiro e repasses'],['agents','Corretores'],['documents','Documentos'],['website','Meu Site'],
  ['reports','Relatórios'],['settings','Configurações'],['subscription','Assinatura'],['tutorials','Tutoriais']
 ];
@@ -20,6 +21,7 @@ const statuses={available:'Disponível',reserved:'Reservado',rented:'Alugado',so
 const types={house:'Casa',apartment:'Apartamento',land:'Terreno',commercial:'Comercial',rural:'Rural',other:'Outro'};
 // Ícones vetoriais locais: sem dependências externas, fontes ou novas permissões.
 const iconPaths={
+ financing:'<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M8 6h8M8 11h1m6 0h1M8 15h1m6 0h1M8 19h1m6 0h1"/>',
  tutorials:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/>',
  subscription:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18m-14 5h4"/>',
  dashboard:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
@@ -305,7 +307,7 @@ function renderShell(){
   <main class="content" id="content" tabindex="-1"></main>
  </div></div>`;
  const nav=root.querySelector('#nav');
- const groups={dashboard:'PAINEL',properties:'GESTÃO DE IMÓVEIS',contacts:'GESTÃO DE IMÓVEIS',leads:'GESTÃO DE IMÓVEIS',visits:'GESTÃO DE IMÓVEIS',sales:'NEGÓCIOS E FINANÇAS',rentals:'NEGÓCIOS E FINANÇAS',finance:'NEGÓCIOS E FINANÇAS',agents:'ADMINISTRAÇÃO',documents:'ADMINISTRAÇÃO',website:'ADMINISTRAÇÃO',reports:'ADMINISTRAÇÃO',settings:'ADMINISTRAÇÃO',subscription:'ADMINISTRAÇÃO',tutorials:'ADMINISTRAÇÃO'};
+ const groups={dashboard:'PAINEL',properties:'GESTÃO DE IMÓVEIS',contacts:'GESTÃO DE IMÓVEIS',leads:'GESTÃO DE IMÓVEIS',visits:'GESTÃO DE IMÓVEIS',sales:'NEGÓCIOS E FINANÇAS',financing:'NEGÓCIOS E FINANÇAS',rentals:'NEGÓCIOS E FINANÇAS',finance:'NEGÓCIOS E FINANÇAS',agents:'ADMINISTRAÇÃO',documents:'ADMINISTRAÇÃO',website:'ADMINISTRAÇÃO',reports:'ADMINISTRAÇÃO',settings:'ADMINISTRAÇÃO',subscription:'ADMINISTRAÇÃO',tutorials:'ADMINISTRAÇÃO'};
  let last='';
  navigation.forEach(([key,label])=>{
   if(key==='subscription'&&!['owner','manager'].includes(appState.member.role))return;
@@ -2221,6 +2223,7 @@ function renderSection(){
  area.replaceChildren(appState.section==='dashboard'?dashboard():
   ['properties','contacts','leads','visits'].includes(appState.section)?listScreen(appState.section):
   appState.section==='sales'?salesScreen():
+  appState.section==='financing'?createFinancingScreen({appState,el,money,moneyInput,toCents,loadAgencyMedia,whatsappUrl}):
   appState.section==='rentals'?rentalScreen():
   appState.section==='finance'?financeScreen():
   appState.section==='agents'?agentsScreen():

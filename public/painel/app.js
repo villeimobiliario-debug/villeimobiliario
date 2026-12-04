@@ -1747,7 +1747,10 @@ function websiteScreen(){
   publishWebsite(Boolean(appState.data.website?.is_published));
  });publication.append(pub);
  publication.append(el('p','tip','Endereço de teste: '+websiteUrl(false)));
- right.append(live.element,media,publication);columns.append(left,right);div.append(columns);
+ // O botão de publicação fica junto ao status, antes da personalização:
+ // quem acabou de salvar não precisa procurá-lo abaixo da prévia e dos banners.
+ status.after(publication);
+ right.append(live.element,media);columns.append(left,right);div.append(columns);
  const listings=panel('Imóveis no site','Publique somente os imóveis que deseja mostrar ao público.');
  listings.style.marginTop='18px';
  listings.append(rowsTable(['Imóvel','Cidade','Disponibilidade','Vitrine','Ação'],appState.data.properties,p=>[

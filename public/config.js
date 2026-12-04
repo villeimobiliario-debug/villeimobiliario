@@ -3,5 +3,6 @@
 export const config = Object.freeze({
   supabaseUrl: 'https://yawwgscylcrqqbzqvfoc.supabase.co',
   supabasePublishableKey: 'sb_publishable_pJ-ekNDIq8zmLsAYr7AMHg_vmpJA4Dr',
-  adminEmail: 'villeimobiliario@gmail.com'
+  adminEmail: 'villeimobiliario@gmail.com',
+  supportWhatsApp: '5585985192513'
 });

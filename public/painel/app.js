@@ -22,6 +22,7 @@ const statuses={available:'Disponível',reserved:'Reservado',rented:'Alugado',so
 const types={house:'Casa',apartment:'Apartamento',land:'Terreno',commercial:'Comercial',rural:'Rural',other:'Outro'};
 // Ícones vetoriais locais: sem dependências externas, fontes ou novas permissões.
 const iconPaths={
+ support:'<path d="M20.5 11.5a8.5 8.5 0 0 1-12.8 7.4L3 20l1.3-4.5a8.5 8.5 0 1 1 16.2-4z"/><path d="M8 7.5c1-1 1.8.9 2.1 1.7l-.7 1.1c.7 1.5 1.8 2.6 3.3 3.3l1.1-.8c.9.4 2.7 1.2 1.8 2.2-1.6 1.8-5.1-.4-6.7-2-1.5-1.5-2.5-4-.9-5.5z"/>',
  financing:'<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M8 6h8M8 11h1m6 0h1M8 15h1m6 0h1M8 19h1m6 0h1"/>',
  tutorials:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/>',
  subscription:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18m-14 5h4"/>',
@@ -299,6 +300,7 @@ function renderShell(){
   <div class="brand-block"><span class="brand-mark">V</span><div class="brand-words"><strong>VILLE<span>.</span></strong><small>IMOBILIÁRIO</small></div></div>
   <nav class="nav" id="nav" aria-label="Módulos da imobiliária"></nav>
   <div class="side-bottom">
+   <a id="ville-support" class="ville-support" target="_blank" rel="noopener noreferrer">${uiIcon('support',19)}<span>Suporte pelo WhatsApp</span></a>
    <button type="button" id="logout" class="logout-button">${uiIcon('logout',18)}<span>Sair da plataforma</span></button>
   </div>
  </aside>
@@ -318,6 +320,8 @@ function renderShell(){
   btn.append(iconElement(key,'nav-icon'),el('span','nav-label',label));
   btn.addEventListener('click',()=>switchTo(key));nav.append(btn);
  });
+ const support=root.querySelector('#ville-support');
+ support.href=whatsappUrl(config.supportWhatsApp,'Olá! Preciso de suporte no VILLE Imobiliário.');
  root.querySelector('#logout').addEventListener('click',logout);
  const menu=root.querySelector('#mobile-menu');
  const closeMenu=()=>{root.querySelector('.shell').classList.remove('menu-open');menu.setAttribute('aria-expanded','false');};

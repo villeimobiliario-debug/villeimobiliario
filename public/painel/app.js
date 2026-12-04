@@ -500,6 +500,17 @@ function dashboard(){
   card.append(bottom);cards.append(card);
  }
  content.append(cards);
+ const crmTasks=crmPending(appState.data);
+ const overdueTasks=crmTasks.filter(x=>x.due_at&&Date.parse(x.due_at)<Date.now());
+ const overdueReturns=appState.data.leads.filter(l=>!['won','lost'].includes(l.stage)&&l.next_action_at&&Date.parse(l.next_action_at)<Date.now());
+ const followup=el('section','crm-dashboard-alert');
+ const copy=el('div','crm-dashboard-alert-copy');
+ copy.append(el('span','eyebrow','ACOMPANHAMENTO COMERCIAL'),
+  el('h3','','Não deixe seus atendimentos pararem.'));
+ copy.append(el('p','',overdueReturns.length+' retorno(s) atrasado(s) · '+overdueTasks.length+' tarefa(s) atrasada(s) · '+crmTasks.length+' tarefa(s) aberta(s).'));
+ const go=el('button','secondary','Abrir funil de atendimento');
+ go.type='button';go.addEventListener('click',()=>switchTo('leads'));
+ followup.append(copy,go);content.append(followup);
  if(canManage)content.append(dashboardTrafficWidget());
  if(appState.subscription?.status==='trial'){
   const trial=el('div','trial-strip');

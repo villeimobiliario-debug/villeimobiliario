@@ -222,7 +222,12 @@ function render(data){
  if(site.instagram){const insta=$('a','','Instagram');insta.href=site.instagram;insta.target='_blank';insta.rel='noopener noreferrer';address.append(insta);}
  if(contactLink){const w=$('a','','Atendimento pelo WhatsApp');w.href=contactLink;w.target='_blank';w.rel='noopener noreferrer';w.addEventListener('click',()=>trackEvent('whatsapp_click'));address.append(w);}
  upper.append(footerName,address);
- const bottom=$('div','footer-bottom');bottom.append($('span','','© '+new Date().getFullYear()+' '+site.name+' · Todos os direitos reservados.'),$('strong','','Tecnologia VILLE Imobiliário'));
+ const bottom=$('div','footer-bottom');
+ const attribution=$('a','ville-footer-brand');attribution.href="https://villeimobiliario.villeimobiliario.workers.dev/";attribution.target='_blank';attribution.rel='noopener noreferrer';attribution.setAttribute('aria-label','Conheça o site oficial VILLE Imobiliário');attribution.title='Conheça o VILLE Imobiliário';
+ const symbol=$('span','ville-footer-symbol','V');symbol.setAttribute('aria-hidden','true');symbol.append($('span','ville-footer-dot','.'));
+ const word=$('span','ville-footer-word','VILLE');word.append($('span','ville-footer-dot','.'),$('small','','IMOBILIÁRIO'));
+ attribution.append(symbol,word);
+ bottom.append($('span','','© '+new Date().getFullYear()+' '+site.name+' · Todos os direitos reservados.'),attribution);
  footerMain.append(upper,bottom);footer.append(footerMain);root.append(footer);
 }
 function card(p,site){

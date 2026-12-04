@@ -70,3 +70,13 @@ margin-top:30px;font-size:12px;font-weight:750;color:#73829a;flex-wrap:wrap}
 #inicio,#imoveis,#sobre{scroll-margin-top:90px}
 @media(max-width:730px){.header-inner{height:70px;gap:9px}.brand-mark.has-logo{width:74px;height:46px}.brand-label strong{font-size:15px}.hero{min-height:325px}.hero-content{padding:60px 0 70px}.hero h1{font-size:35px}.hero p{font-size:14px}.hero:before{background:linear-gradient(90deg,rgba(7,19,36,.86),rgba(7,19,36,.6))}.section{padding:42px 0}.search-bar{margin-top:-22px}.property-info{padding:16px}}
 @media(max-width:490px){.brand-mark.has-logo{width:55px;height:44px}.brand{gap:7px}.hero h1{font-size:32px}.filter input,.filter select{font-size:16px}.property-bottom .property-more{min-height:44px}}
+
+/* Assinatura da tecnologia VILLE, independente das cores da imobiliária. */
+.ville-footer-brand{display:inline-flex;align-items:center;gap:7px;width:max-content;color:#e9effe;text-decoration:none;opacity:.85;transition:opacity .15s}
+.ville-footer-brand:hover,.ville-footer-brand:focus-visible{opacity:1}
+.ville-footer-symbol{width:28px;height:28px;display:flex;align-items:center;justify-content:center;background:#173773;color:#fff;border-radius:8px;font-size:18px;font-weight:900;letter-spacing:-2px;flex-shrink:0}
+.ville-footer-dot{color:#ff606a;letter-spacing:0}
+.ville-footer-word{display:block;font-size:15px;font-weight:900;letter-spacing:-.9px;line-height:1}
+.ville-footer-word small{display:block;margin-top:3px;font-size:6px;font-weight:800;letter-spacing:1.25px;color:#b0c0dc}
+.footer-bottom{align-items:center}
+@media(max-width:490px){.footer-bottom{flex-direction:column;align-items:flex-start;gap:16px}}

@@ -11,7 +11,7 @@ const navigation=[
  ['dashboard','Visão geral'],['properties','Imóveis'],['contacts','Clientes e proprietários'],
  ['leads','CRM de interessados'],['visits','Agenda de visitas'],['sales','Vendas e comissões'],['rentals','Locações e contratos'],
  ['finance','Financeiro e repasses'],['agents','Corretores'],['documents','Documentos'],['website','Meu Site'],
- ['reports','Relatórios'],['settings','Configurações']
+ ['reports','Relatórios'],['settings','Configurações'],['subscription','Assinatura']
 ];
 const statuses={available:'Disponível',reserved:'Reservado',rented:'Alugado',sold:'Vendido',inactive:'Inativo',
  new:'Novo',contacted:'Em contato',visit:'Visita',proposal:'Proposta',won:'Concluído',lost:'Perdido',
@@ -19,6 +19,7 @@ const statuses={available:'Disponível',reserved:'Reservado',rented:'Alugado',so
 const types={house:'Casa',apartment:'Apartamento',land:'Terreno',commercial:'Comercial',rural:'Rural',other:'Outro'};
 // Ícones vetoriais locais: sem dependências externas, fontes ou novas permissões.
 const iconPaths={
+ subscription:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18m-14 5h4"/>',
  dashboard:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
  website:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3.5 3 3.5 15 0 18M12 3c-3.5 3-3.5 15 0 18"/>',
  properties:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7H9v7H4a1 1 0 0 1-1-1z"/>',
@@ -221,13 +222,15 @@ async function bootstrap(){
   if(!members.length){loginScreen('claim');return;}
   const tenantIds=members.map(x=>x.tenant_id);
   const tenants=await request('/rest/v1/tenants?select=id,name,slug,state,contact_email&id=in.('+tenantIds.map(qs).join(',')+')');
-  const enabled=tenants.find(t=>t.state==='enabled'&&members.some(m=>m.tenant_id===t.id));
+  const enabled=tenants.find(t=>t.state==='enabled'&&members.some(m=>m.tenant_id===t.id))||tenants.find(t=>members.some(m=>m.tenant_id===t.id&&['owner','manager'].includes(m.role)));
   if(!enabled){showAccessDenied('Sua imobiliária está suspensa. Fale com o suporte VILLE.');return;}
   appState.tenant=enabled;
   appState.member=members.find(m=>m.tenant_id===enabled.id);
   const subs=await request('/rest/v1/subscriptions?select=status,trial_ends_at,next_due_on,paid_until,grace_days&tenant_id=eq.'+qs(enabled.id)+'&limit=1');
   appState.subscription=subs[0]||null;
-  if(!allowedBySubscription(appState.subscription)){showAccessDenied('O acesso está restrito por vencimento ou suspensão da assinatura. Fale com a VILLE.');return;}
+  if(enabled.state!=='enabled'||!allowedBySubscription(appState.subscription)){
+   if(['owner','manager'].includes(appState.member.role)){renderRestrictedSubscription();return;}
+   showAccessDenied('O acesso está restrito por vencimento ou suspensão da assinatura. Fale com a VILLE.');return;}
   await reloadData();renderShell();
  }catch(e){if(e.status===401){saveSession(null);loginScreen('login','Sua sessão expirou. Entre novamente.');}
  else{loginScreen('login');showAuthNote(e.message,true);}}
@@ -315,9 +318,10 @@ function renderShell(){
  root.querySelector('#top-plan').textContent=trial?'Período de teste':appState.subscription?.status==='active'?'Plano ativo':'Minha assinatura';
  root.querySelector('#side-status').textContent=trial?'Teste gratuito em andamento':'Ambiente protegido';
  const nav=root.querySelector('#nav');
- const groups={dashboard:'PAINEL',properties:'GESTÃO DE IMÓVEIS',contacts:'GESTÃO DE IMÓVEIS',leads:'GESTÃO DE IMÓVEIS',visits:'GESTÃO DE IMÓVEIS',sales:'NEGÓCIOS E FINANÇAS',rentals:'NEGÓCIOS E FINANÇAS',finance:'NEGÓCIOS E FINANÇAS',agents:'ADMINISTRAÇÃO',documents:'ADMINISTRAÇÃO',website:'ADMINISTRAÇÃO',reports:'ADMINISTRAÇÃO',settings:'ADMINISTRAÇÃO'};
+ const groups={dashboard:'PAINEL',properties:'GESTÃO DE IMÓVEIS',contacts:'GESTÃO DE IMÓVEIS',leads:'GESTÃO DE IMÓVEIS',visits:'GESTÃO DE IMÓVEIS',sales:'NEGÓCIOS E FINANÇAS',rentals:'NEGÓCIOS E FINANÇAS',finance:'NEGÓCIOS E FINANÇAS',agents:'ADMINISTRAÇÃO',documents:'ADMINISTRAÇÃO',website:'ADMINISTRAÇÃO',reports:'ADMINISTRAÇÃO',settings:'ADMINISTRAÇÃO',subscription:'ADMINISTRAÇÃO'};
  let last='';
  navigation.forEach(([key,label])=>{
+  if(key==='subscription'&&!['owner','manager'].includes(appState.member.role))return;
   if(appState.member.role==='agent'&&['rentals','finance','agents','documents','website'].includes(key))return;
   if(groups[key]!==last){if(last)nav.append(el('div','nav-group-label',groups[key]));last=groups[key];}
   const btn=el('button','nav-item');btn.type='button';btn.dataset.section=key;
@@ -2074,12 +2078,110 @@ function propertyGallery(p){
  dialog.append(grid,add);overlay.append(dialog);document.body.append(overlay);
 }
 
+
+function subscriptionPresentation(s,now,tenantState){
+ const time=new Date(now),today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Fortaleza',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(time);
+ const part=k=>today.find(p=>p.type===k)?.value;
+ const current=part('year')+'-'+part('month')+'-'+part('day');
+ const due=s?.next_due_on||null;
+ const remaining=due?Math.round((Date.parse(due)-Date.parse(current))/86400000):null;
+ const trialEnd=s?.trial_ends_at?Date.parse(s.trial_ends_at):NaN,trialStart=s?.trial_started_at?Date.parse(s.trial_started_at):NaN;
+ const trialRemaining=Number.isFinite(trialEnd)?Math.max(0,Math.ceil((trialEnd-time.getTime())/86400000)):null;
+ const progress=trialEnd>trialStart?Math.min(100,Math.max(0,(time.getTime()-trialStart)/(trialEnd-trialStart)*100)):0;
+ let status='Não cadastrada',tone='neutral';
+ if(tenantState==='disabled'||s?.status==='suspended'){status='Suspensa';tone='danger';}
+ else if(s?.status==='cancelled'){status='Cancelada';tone='neutral';}
+ else if(s?.status==='trial'&&trialEnd>time.getTime()){status='Período de teste';tone='blue';}
+ else if(s?.status==='trial'){status='Teste encerrado';tone='warning';}
+ else if(s?.status==='active'||s?.status==='past_due'){
+  const paid=Boolean(s.paid_until&&s.paid_until>=current);
+  if(!paid&&(s.status==='past_due'||(remaining!=null&&remaining<0))){status='Vencida';tone='danger';}
+  else if(remaining!=null&&remaining>=0&&remaining<=3){status='Próximo do vencimento';tone='warning';}
+  else {status='Ativa';tone='green';}
+ }
+ return {status,tone,remaining,trialRemaining,progress};
+}
+function renderRestrictedSubscription(){
+ root.replaceChildren();
+ const wrap=el('main','billing-restricted'),header=el('div','billing-restricted-head');
+ header.append(el('strong','','VILLE Imobiliário'));
+ const exit=el('button','secondary','Sair');exit.type='button';exit.addEventListener('click',logout);header.append(exit);
+ wrap.append(header,el('div','notice error','Acesso operacional restrito. Consulte sua assinatura ou fale com a VILLE para regularizar.'),subscriptionScreen());root.append(wrap);
+}
+function subscriptionScreen(){
+ const content=el('div','billing-screen'),head=el('div','page-title billing-heading'),body=el('div','billing-body');
+ const action=(label,cls,fn)=>{const b=el('button',cls,label);b.type='button';b.addEventListener('click',fn);return b;};
+ head.append(el('h1','','Assinatura'),action('Atualizar','secondary',load));content.append(head,body);
+ const tenant=appState.tenant,role=appState.member?.role;
+ const section=title=>{const card=el('section','billing-card');card.append(el('h2','',title));return card;};
+ const field=(label,value)=>{const d=el('div','billing-field');d.append(el('span','',label),el('strong','',value));return d;};
+ const contact=(subject,message,label='Falar com a VILLE')=>{const link=el('a','secondary billing-link',label);link.href='mailto:'+config.adminEmail+'?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(message+'\nImobiliária: '+tenant.name);return link;};
+ const stateLabel={open:'Em aberto',paid:'Paga',void:'Cancelada',submitted:'Em análise',approved:'Confirmado',rejected:'Recusado'};
+ let sequence=0;
+ async function load(){
+  const version=++sequence;body.replaceChildren(el('p','helper','Consultando assinatura…'));
+  if(!tenant||!['owner','manager'].includes(role)){body.replaceChildren(el('p','notice error','Acesso não autorizado.'));return;}
+  try{
+   const data=await request('/rest/v1/rpc/agency_subscription_details',{method:'POST',data:{p_tenant_id:tenant.id}});
+   if(version!==sequence||appState.tenant?.id!==tenant.id)return;
+   draw(data);
+  }catch(e){if(version===sequence&&appState.tenant?.id===tenant.id)body.replaceChildren(el('div','notice error','Não foi possível consultar sua assinatura.'),action('Tentar novamente','secondary',load));}
+ }
+ function draw(data){
+  const s=data.subscription,presentation=subscriptionPresentation(s,data.server_now,tenant.state);
+  const top=section('Seu plano'),line=el('div','billing-plan-line'),name=el('div','billing-plan-name');
+  name.append(el('strong','',s?.plan_name||'Nenhum plano vinculado'));
+  if(s?.monthly_price_cents!=null){const price=el('div','billing-price');price.append(el('b','',money(s.monthly_price_cents)),el('span','','/mês'));name.append(price);}
+  const badge=el('span','billing-badge',presentation.status);badge.dataset.tone=presentation.tone;line.append(name,badge);top.append(line);
+  if(s){
+   const details=el('div','billing-details');
+   details.append(field('Ciclo de cobrança','Mensal'),field('Próximo vencimento',day(s.next_due_on)),field('Pago até',day(s.paid_until)));
+   if(s.status==='trial'){details.append(field('Início do teste',day(s.trial_started_at)),field('Fim do teste',day(s.trial_ends_at)));}
+   else if(presentation.remaining!=null)details.append(field('Vencimento',presentation.remaining===0?'Hoje':presentation.remaining>0?presentation.remaining+' dia(s) restantes':Math.abs(presentation.remaining)+' dia(s) em atraso'));
+   top.append(details);
+   if(s.status==='trial'){
+    const row=el('div','billing-progress-label');row.append(el('span','','Teste gratuito'),el('strong','',presentation.trialRemaining===0?'Encerrado':presentation.trialRemaining+' dia(s) restante(s)'));
+    const progress=el('progress','billing-progress');progress.max=100;progress.value=presentation.progress;progress.setAttribute('aria-label','Tempo de teste utilizado');top.append(row,progress);
+   }
+  }
+  const payment=section('Forma de pagamento'),method=data.payment_method||{},invoices=data.invoices||[],open=invoices.find(i=>i.status==='open');
+  payment.append(el('strong','','PIX manual'));
+  if(open)payment.append(field('Cobrança em aberto',money(open.amount_cents)+' · '+day(open.due_on)));
+  if(method.pix_key&&open){
+   if(method.pix_recipient)payment.append(field('Beneficiário',method.pix_recipient));
+   const key=field('Chave PIX',method.pix_key),feedback=el('p','helper');feedback.setAttribute('role','status');payment.append(key);
+   payment.append(action('Copiar chave PIX','primary',async()=>{try{await navigator.clipboard.writeText(method.pix_key);feedback.textContent='Chave copiada.';}catch{feedback.textContent='Selecione e copie a chave exibida acima.';}}),feedback);
+   payment.append(el('p','helper','Confira o beneficiário antes de transferir. O pagamento só será confirmado pela VILLE.'));
+  }else payment.append(el('p','helper',method.pix_key?'Nenhuma cobrança em aberto registrada.':'A chave PIX ainda não foi disponibilizada. Solicite as instruções à VILLE.'));
+  payment.append(contact('Pagamento da assinatura VILLE','Olá! Gostaria de informações para regularizar ou pagar minha assinatura.'));
+  const main=el('div','billing-main-grid');main.append(top,payment);
+  const plans=section('Planos disponíveis'),planGrid=el('div','billing-plans');
+  for(const p of data.plans||[]){
+   const card=el('article','billing-plan-option');card.append(el('h3','',p.name),el('strong','',money(p.monthly_price_cents)+' /mês'));
+   if(p.id===s?.plan_id)card.append(el('span','billing-current','Seu plano atual'));
+   else card.append(contact('Solicitação de alteração de plano VILLE','Olá! Gostaria de solicitar o plano '+p.name+'.','Solicitar alteração'));
+   planGrid.append(card);
+  }
+  if(!planGrid.childNodes.length)planGrid.append(el('p','helper','Nenhum plano disponível no momento.'));
+  plans.append(planGrid);
+  const history=section('Histórico de cobranças');
+  if(invoices.length)history.append(rowsTable(['Referência','Vencimento','Valor','Situação'],invoices,i=>[day(i.cycle_start)+' – '+day(i.cycle_end),day(i.due_on),money(i.amount_cents),{status:stateLabel[i.status]||i.status,ok:i.status==='paid',warn:i.status==='open'}]));
+  else history.append(el('p','helper','Nenhuma cobrança registrada.'));
+  if(data.invoice_count>invoices.length)history.append(el('p','helper','Mostrando as 100 cobranças mais recentes.'));
+  const payments=section('Histórico de pagamentos'),items=data.payments||[];
+  if(items.length)payments.append(rowsTable(['Enviado em','Valor','Situação'],items,p=>[day(p.submitted_at),money(p.amount_cents),{status:stateLabel[p.state]||p.state,ok:p.state==='approved',warn:p.state==='submitted'}]));
+  else payments.append(el('p','helper','Nenhum pagamento registrado.'));
+  if(data.payment_count>items.length)payments.append(el('p','helper','Mostrando os 100 pagamentos mais recentes.'));
+  body.replaceChildren(main,plans,history,payments);
+ }
+ load();return content;
+}
+
 function settingsScreen(){
  const content=el('div');content.append(sectionHeading('Configurações','Dados básicos e acesso à conta.'));
  const p=panel('Imobiliária','Informações cadastradas pela VILLE.');
  for(const [k,v] of [['Nome',appState.tenant.name],['Identificador',appState.tenant.slug],
- ['E-mail de acesso',appState.user.email],['Sua permissão',appState.member.role],
- ['Assinatura',appState.subscription?.status||'—'],['Fim do período gratuito',day(appState.subscription?.trial_ends_at)]]){
+ ['E-mail de acesso',appState.user.email],['Sua permissão',appState.member.role]]){
   const row=el('div','summary-line');row.append(el('span','',k),el('strong','',v));p.append(row);
  }
  content.append(p);content.append(el('p','tip','Alterações cadastrais e de faturamento são tratadas pela administração VILLE.'));
@@ -2087,6 +2189,7 @@ function settingsScreen(){
 }
 
 function renderSection(){
+ if(appState.section==='subscription'&&!['owner','manager'].includes(appState.member?.role)){appState.section='dashboard';}
  if(!root.querySelector('#content'))return;
  root.querySelectorAll('[data-section]').forEach(x=>x.classList.toggle('active',x.dataset.section===appState.section));
  const area=root.querySelector('#content');
@@ -2103,7 +2206,8 @@ function renderSection(){
   appState.section==='documents'?documentsScreen():
   appState.section==='website'?websiteScreen():
   appState.section==='reports'?reportsScreen():
-  appState.section==='settings'?settingsScreen():future(appState.section));
+  appState.section==='settings'?settingsScreen():
+   appState.section==='subscription'?subscriptionScreen():future(appState.section));
  if(appState.dataTruncated.length){
   area.prepend(el('div','notice error','Atenção: há mais de 10 mil registros em '+appState.dataTruncated.join(', ')+'. Os totais exibidos podem estar incompletos. Contate o suporte VILLE para exportação e relatórios completos.'));
  }

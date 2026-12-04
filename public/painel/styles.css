@@ -940,3 +940,30 @@ border:1px solid #e0e8f6;border-radius:13px;margin-bottom:18px;text-shadow:0 1px
 .property-catalog button:focus-visible,.property-catalog summary:focus-visible,.property-catalog select:focus-visible{outline:2px solid #3268d5;outline-offset:2px}
 @media(max-width:1200px){.catalog-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:650px){.catalog-grid{grid-template-columns:1fr;gap:14px}.catalog-toolbar>.search{flex-basis:100%}.catalog-filters{grid-template-columns:1fr 1fr}.catalog-filters .search,.catalog-filters .catalog-select{width:100%;font-size:14px}.catalog-body{padding:14px}.catalog-card-actions{padding:12px 14px}.catalog-card-actions>.secondary{min-height:44px}.catalog-toolbar{gap:8px}.catalog-toolbar .catalog-select{flex:1}.catalog-price strong{font-size:19px}}
+
+/* Central de assinatura VILLE: dados comerciais reais, layout responsivo. */
+.billing-heading{margin-bottom:20px}.billing-heading h1{margin:0}
+.billing-body{display:grid;gap:18px}.billing-main-grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:18px;align-items:stretch}
+.billing-card{background:#fff;border:1px solid #e0e7f2;border-radius:15px;padding:22px;min-width:0}
+.billing-card h2{font-size:16px;color:#172b4c;margin:0 0 18px;letter-spacing:-.25px}
+.billing-card p.helper{line-height:1.6;color:#586b86;margin:12px 0}
+.billing-plan-line{display:flex;gap:12px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap}
+.billing-plan-name>strong{font-size:22px;color:#172b4c}.billing-price{display:flex;align-items:baseline;gap:5px;margin-top:9px}
+.billing-price b{font-size:30px;color:#0e359d;letter-spacing:-1px}.billing-price span,.billing-field span{font-size:12px;color:#586b86}
+.billing-badge{font-size:12px;font-weight:750;padding:7px 10px;border-radius:8px;background:#edf0f6;color:#465673}
+.billing-badge[data-tone=blue]{background:#e8effe;color:#244ca5}.billing-badge[data-tone=green]{background:#e8f7ee;color:#176447}
+.billing-badge[data-tone=warning]{background:#fff3dc;color:#875a15}.billing-badge[data-tone=danger]{background:#fcecea;color:#a12d36}
+.billing-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:20px 0;padding-top:17px;border-top:1px solid #e8edf6}
+.billing-field{display:flex;flex-direction:column;gap:5px;min-width:0;margin:8px 0}
+.billing-field strong{font-size:14px;overflow-wrap:anywhere;color:#172b4c}
+.billing-progress-label{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:#586b86;margin:15px 0 8px}
+.billing-progress{width:100%;height:8px;appearance:none;overflow:hidden;border:0;border-radius:6px;background:#e9eff9}
+.billing-progress::-webkit-progress-bar{background:#e9eff9}.billing-progress::-webkit-progress-value{background:#204fc3}.billing-progress::-moz-progress-bar{background:#204fc3}
+.billing-plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:12px}
+.billing-plan-option{padding:16px;border:1px solid #e0e7f2;border-radius:11px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.billing-plan-option h3{font-size:15px;margin:0;color:#172b4c;overflow-wrap:anywhere}.billing-plan-option>strong{font-size:17px;color:#0e359d}
+.billing-current{font-size:12px;color:#176447;font-weight:700;padding:10px 0}.billing-link{text-decoration:none;width:fit-content;padding:10px 15px;margin-top:8px;white-space:normal}
+.billing-card .primary{margin-top:8px}.billing-restricted{max-width:1100px;margin:0 auto;padding:24px}.billing-restricted-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:22px;color:#172b4c}
+.billing-restricted>.notice{margin-bottom:20px}
+@media(max-width:900px){.billing-main-grid{grid-template-columns:1fr}}
+@media(max-width:520px){.billing-card{padding:16px}.billing-price b{font-size:25px}.billing-plans{grid-template-columns:1fr}.billing-restricted{padding:14px}.billing-details{gap:10px}.billing-heading .secondary{min-height:44px}}

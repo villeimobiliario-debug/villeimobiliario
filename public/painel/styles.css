@@ -967,3 +967,12 @@ border:1px solid #e0e8f6;border-radius:13px;margin-bottom:18px;text-shadow:0 1px
 .billing-restricted>.notice{margin-bottom:20px}
 @media(max-width:900px){.billing-main-grid{grid-template-columns:1fr}}
 @media(max-width:520px){.billing-card{padding:16px}.billing-price b{font-size:25px}.billing-plans{grid-template-columns:1fr}.billing-restricted{padding:14px}.billing-details{gap:10px}.billing-heading .secondary{min-height:44px}}
+
+/* Painel sem cabeçalho redundante: o menu lateral continua sendo a navegação principal. */
+.mobile-navigation{display:none}
+@media(min-width:781px){.main>.content{padding-top:24px}}
+@media(max-width:780px){
+ .mobile-navigation{display:flex;align-items:center;padding:12px 14px 0}
+ .mobile-navigation>.mobile-menu{display:grid;place-items:center;width:44px;height:44px;flex:0 0 44px}
+ .main>.content{padding-top:12px}
+}

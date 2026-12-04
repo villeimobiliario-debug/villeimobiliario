@@ -301,21 +301,10 @@ function renderShell(){
  </aside>
  <div class="sidebar-overlay" id="sidebar-overlay"></div>
  <div class="main">
-  <header class="topbar">
-   <div class="topbar-leading"><button class="mobile-menu" id="mobile-menu" aria-label="Abrir menu de navegação" aria-controls="agency-sidebar" aria-expanded="false" type="button">${uiIcon('menu',21)}</button>
-    <div class="top-tenant"><div class="top-breadcrumb"><span>VILLE Imobiliário</span>${uiIcon('chevron',13)}<strong>Minha gestão</strong></div><strong class="tenant-display" id="top-name"></strong></div></div>
-   <div class="top-actions"><span class="plan-pill"><span class="pill-pulse"></span><span id="top-plan"></span></span>
-    <div class="top-user"><span class="top-avatar" id="top-avatar">V</span><div class="top-user-copy"><strong id="top-role"></strong><small>Conta da imobiliária</small></div></div>
-   </div>
-  </header>
+  <div class="mobile-navigation"><button class="mobile-menu" id="mobile-menu" aria-label="Abrir menu de navegação" aria-controls="agency-sidebar" aria-expanded="false" type="button">${uiIcon('menu',21)}</button></div>
   <main class="content" id="content" tabindex="-1"></main>
  </div></div>`;
- const role=({owner:'Proprietário',manager:'Gestor',agent:'Corretor'})[appState.member.role]||'Equipe';
  const trial=appState.subscription?.status==='trial';
- root.querySelector('#top-name').textContent=appState.tenant.name;
- root.querySelector('#top-role').textContent=role;
- root.querySelector('#top-avatar').textContent=appState.tenant.name.slice(0,1).toLocaleUpperCase('pt-BR')||'V';
- root.querySelector('#top-plan').textContent=trial?'Período de teste':appState.subscription?.status==='active'?'Plano ativo':'Minha assinatura';
  root.querySelector('#side-status').textContent=trial?'Teste gratuito em andamento':'Ambiente protegido';
  const nav=root.querySelector('#nav');
  const groups={dashboard:'PAINEL',properties:'GESTÃO DE IMÓVEIS',contacts:'GESTÃO DE IMÓVEIS',leads:'GESTÃO DE IMÓVEIS',visits:'GESTÃO DE IMÓVEIS',sales:'NEGÓCIOS E FINANÇAS',rentals:'NEGÓCIOS E FINANÇAS',finance:'NEGÓCIOS E FINANÇAS',agents:'ADMINISTRAÇÃO',documents:'ADMINISTRAÇÃO',website:'ADMINISTRAÇÃO',reports:'ADMINISTRAÇÃO',settings:'ADMINISTRAÇÃO',subscription:'ADMINISTRAÇÃO'};

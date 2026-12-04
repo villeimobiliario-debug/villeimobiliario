@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const code=readFileSync(new URL('../public/painel/app.js',import.meta.url),'utf8');
+const css=readFileSync(new URL('../public/painel/styles.css',import.meta.url),'utf8');
+test('Painel sem cabeçalho superior, com navegação móvel preservada',()=>{
+ const shell=code.slice(code.indexOf('function renderShell()'),code.indexOf('function sectionHeading('));
+ assert.doesNotMatch(shell,/<header class="topbar">|id="top-(?:name|role|avatar|plan)"|querySelector\('#top-(?:name|role|avatar|plan)'\)/);
+ assert.match(shell,/id="mobile-menu"/);
+ assert.match(shell,/aria-controls="agency-sidebar"/);
+ assert.match(shell,/menu\.addEventListener\('click'/);
+ assert.match(css,/\.mobile-navigation\{display:none\}/);
+ assert.match(css,/@media\(max-width:780px\)\{\s*\.mobile-navigation\{display:flex/);
+});

@@ -109,6 +109,16 @@ async function catalogSearch({query='',purpose='',type='',offset=0,propertyId=nu
  if(!body||!Array.isArray(body.properties))throw Error('A consulta do catálogo não está disponível.');
  return body;
 }
+function floatingWhatsApp(contactLink){
+ if(!contactLink)return null;
+ const link=$('a','whatsapp-floating');
+ link.href=contactLink;link.target='_blank';link.rel='noopener noreferrer';
+ link.setAttribute('aria-label','Fale com a imobiliária pelo WhatsApp');
+ link.title='Fale conosco pelo WhatsApp';
+ link.innerHTML='<svg viewBox="0 0 24 24" width="29" height="29" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.7 11.8a8.7 8.7 0 0 1-13 7.5L3 21l1.6-4.6a8.7 8.7 0 1 1 16.1-4.6Z"/><path fill="currentColor" stroke="none" d="M8.1 7.1c.3-.3.8-.3 1 0l1.2 2.4c.1.3 0 .6-.2.8l-.8.8c.7 1.5 1.9 2.7 3.5 3.5l.9-.9c.2-.2.5-.3.8-.1l2.3 1.1c.3.2.4.6.3.9-.5 1.2-1.5 1.7-2.6 1.5-3.7-.7-6.9-3.8-7.7-7.5-.2-1 .3-1.9 1.3-2.5Z"/></svg>';
+ link.addEventListener('click',()=>trackEvent('whatsapp_click'));
+ return link;
+}
 function render(data){
  const site=data.website,props=Array.isArray(data.properties)?data.properties:[];
 
@@ -229,6 +239,8 @@ function render(data){
  attribution.append(symbol,word);
  bottom.append($('span','','© '+new Date().getFullYear()+' '+site.name+' · Todos os direitos reservados.'),attribution);
  footerMain.append(upper,bottom);footer.append(footerMain);root.append(footer);
+ const floating=floatingWhatsApp(contactLink);
+ if(floating){root.append(floating);footer.classList.add('has-floating-whatsapp');}
 }
 function card(p,site){
  const card=$('article','property-card'),media=$('div','property-media'),src=photoUrl(p.photos?.[0]);

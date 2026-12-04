@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const code=readFileSync(new URL('../public/painel/app.js',import.meta.url),'utf8');
+const start=code.indexOf('function filterPropertyCatalog('),end=code.indexOf('function propertyCatalogScreen(',start);
+const filter=new Function(code.slice(start,end)+'return filterPropertyCatalog;')();
+const rows=[{title:'Casa São José',purpose:'both',status:'available',published:true,sale_price_cents:20000000,rental_price_cents:90000,city:'Cascavel',property_type:'house'},{title:'Apartamento',purpose:'rent',status:'rented',published:false,rental_price_cents:120000,city:'Fortaleza',property_type:'apartment'}];
+test('Busca sem acentos e finalidade dupla',()=>assert.deepEqual(filter(rows,{term:'sao jose',purpose:'rent'}),[rows[0]]));
+test('Filtros preservam preços por finalidade e publicação',()=>assert.deepEqual(filter(rows,{purpose:'rent',maxPrice:'1000',site:'published',status:'available'}),[rows[0]]));
+test('Ordenação não modifica registros originais',()=>{assert.deepEqual(filter(rows,{order:'name'}),[rows[1],rows[0]]);assert.equal(rows[0].title,'Casa São José');});
+test('Catálogo usa permissões e gateway de mídia existentes',()=>{assert.match(code,/if\(kind==='properties'\)return propertyCatalogScreen\(\)/);assert.match(code,/writable=\['owner','manager'\]\.includes\(appState.member.role\)/);assert.match(code,/pageSize=24/);assert.match(code,/preview:true,paths:\[\.\.\.new Set\(pending.map/);});

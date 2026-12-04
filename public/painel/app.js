@@ -556,7 +556,144 @@ function crmContext(){
 function crmScreen(){return createCrmScreen(crmContext());}
 function profileContext(){return {appState,el,dialogForm,mutate,toCents,moneyInput,money,day};}
 
+
+function filterPropertyCatalog(rows,filters){
+ const normalize=value=>String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR');
+ const term=normalize(filters.term).trim(), location=normalize(filters.location).trim();
+ const price=p=>p.purpose==='rent'||filters.purpose==='rent'?p.rental_price_cents:p.sale_price_cents;
+ const results=rows.filter(p=>{
+  if(term&&!Object.values(p).some(v=>typeof v==='string'&&normalize(v).includes(term)))return false;
+  if(filters.purpose&&p.purpose!==filters.purpose&&p.purpose!=='both')return false;
+  if(filters.type&&p.property_type!==filters.type)return false;
+  if(filters.status&&p.status!==filters.status)return false;
+  if(filters.site&&Boolean(p.published)!==(filters.site==='published'))return false;
+  if(location&&!normalize([p.city,p.neighborhood].filter(Boolean).join(' ')).includes(location))return false;
+  if(filters.maxPrice!==''&&filters.maxPrice!=null){
+   const value=price(p);if(value==null||Number(value)>Number(filters.maxPrice)*100)return false;
+  }
+  return true;
+ });
+ if(filters.order==='name')results.sort((a,b)=>String(a.title??'').localeCompare(String(b.title??''),'pt-BR'));
+ if(filters.order==='priceAsc'||filters.order==='priceDesc')results.sort((a,b)=>{
+  const av=price(a),bv=price(b);if(av==null)return bv==null?0:1;if(bv==null)return -1;
+  return (Number(av)-Number(bv))*(filters.order==='priceAsc'?1:-1);
+ });
+ return results;
+}
+function propertyCatalogScreen(){
+ const content=el('div','property-catalog'),writable=['owner','manager'].includes(appState.member.role);
+ const heading=el('div','page-title catalog-heading'),title=el('h1','','Imóveis');
+ heading.append(title);
+ const button=(label,cls,fn)=>{const b=el('button',cls,label);b.type='button';b.addEventListener('click',fn);return b;};
+ if(writable)heading.append(button('+ Novo imóvel','primary',()=>openForm('properties')));
+ content.append(heading);
+ if(appState.feedback){content.append(el('div','notice',appState.feedback));appState.feedback='';}
+ const toolbar=el('div','catalog-toolbar'),search=el('input','search');
+ search.type='search';search.placeholder='Buscar imóvel...';search.setAttribute('aria-label','Buscar imóvel');
+ const select=(label,options)=>{const s=el('select','catalog-select');s.setAttribute('aria-label',label);
+  for(const [value,text] of options){const o=el('option','',text);o.value=value;s.append(o);}return s;};
+ const order=select('Ordenar imóveis',[['','Mais recentes'],['name','Nome (A–Z)'],['priceAsc','Menor preço'],['priceDesc','Maior preço']]);
+ const filterButton=button('Filtros','secondary',()=>{filterPanel.hidden=!filterPanel.hidden;filterButton.setAttribute('aria-expanded',String(!filterPanel.hidden));});
+ filterButton.setAttribute('aria-expanded','false');filterButton.setAttribute('aria-controls','catalog-filters');
+ const modes=el('div','catalog-modes');modes.setAttribute('role','group');modes.setAttribute('aria-label','Modo de visualização');
+ let mode=appState.propertyCatalogMode||'cards',page=0;
+ const cardsButton=button('Cartões','secondary',()=>{mode='cards';appState.propertyCatalogMode=mode;page=0;draw();});
+ const listButton=button('Lista','secondary',()=>{mode='list';appState.propertyCatalogMode=mode;page=0;draw();});
+ modes.append(cardsButton,listButton);
+ const menu=(label,actions)=>{const d=el('details','catalog-menu'),s=el('summary','secondary','•••');s.setAttribute('aria-label',label);s.title=label;
+  const items=el('div','catalog-menu-items');for(const [name,fn] of actions)items.append(button(name,'catalog-menu-action',()=>{d.open=false;fn();}));
+  d.addEventListener('keydown',e=>{if(e.key==='Escape'){d.open=false;s.focus();}});
+  d.addEventListener('focusout',e=>{if(!d.contains(e.relatedTarget))d.open=false;});
+  d.append(s,items);return d;};
+ const refresh=async()=>{try{await reloadData();renderSection();}catch(e){appState.feedback=e.message;renderSection();}};
+ const moreActions=[['Atualizar',refresh]];
+ if(writable)moreActions.push(['Importar planilha',()=>openImportWizard({el,appState,mutate,reloadData,renderSection},'properties')]);
+ toolbar.append(search,filterButton,order,modes,menu('Mais opções de imóveis',moreActions));content.append(toolbar);
+ const filterPanel=el('div','catalog-filters');filterPanel.id='catalog-filters';filterPanel.hidden=true;
+ const purpose=select('Finalidade',[['','Todas as finalidades'],['sale','Venda'],['rent','Aluguel']]);
+ const type=select('Tipo de imóvel',[['','Todos os tipos'],...Object.entries(types)]);
+ const status=select('Situação',[['','Todas as situações'],...Object.entries(statuses).filter(([key])=>['available','reserved','rented','sold','inactive'].includes(key))]);
+ const site=select('Publicação no site',[['','Site: todos'],['published','Publicado'],['hidden','Oculto']]);
+ const location=el('input','search');location.placeholder='Cidade ou bairro';location.setAttribute('aria-label','Cidade ou bairro');
+ const maxPrice=el('input','search');maxPrice.type='number';maxPrice.min='0';maxPrice.step='0.01';maxPrice.placeholder='Preço máximo (R$)';maxPrice.setAttribute('aria-label','Preço máximo em reais');
+ const fields=[purpose,type,status,site,location,maxPrice];
+ const clear=button('Limpar filtros','secondary',()=>{fields.forEach(f=>f.value='');search.value='';page=0;draw();});
+ filterPanel.append(...fields,clear);content.append(filterPanel);
+ const count=el('p','catalog-count');count.setAttribute('aria-live','polite');
+ const holder=el('div','catalog-results'),pager=el('div','catalog-pager');content.append(count,holder,pager);
+ const purposeLabel=p=>p.purpose==='both'?'Venda e aluguel':p.purpose==='rent'?'Aluguel':'Venda';
+ const priceText=(value,suffix='')=>value==null?'Sob consulta':money(value)+suffix;
+ const prices=p=>p.purpose==='both'?[['Venda',priceText(p.sale_price_cents)],['Aluguel',priceText(p.rental_price_cents,'/mês')]]:p.purpose==='rent'?[['',priceText(p.rental_price_cents,'/mês')]]:[['',priceText(p.sale_price_cents)]];
+ const actions=p=>[['Editar',()=>openForm('properties',p)],['Fotos',()=>propertyGallery(p)],['Histórico',()=>showHistory(p)],[p.published?'Ocultar do site':'Publicar no site',()=>togglePropertyPublish(p)]];
+ function draw(){
+  const term=search.value.trim();
+  const filtered=filterPropertyCatalog(appState.data.properties,{term,purpose:purpose.value,type:type.value,status:status.value,site:site.value,location:location.value,maxPrice:maxPrice.value,order:order.value});
+  const hasFilters=Boolean(term||fields.some(f=>f.value!==''));
+  filterButton.textContent=fields.some(f=>f.value!=='')?'Filtros •':'Filtros';
+  count.textContent=filtered.length+' '+(filtered.length===1?'imóvel':'imóveis')+(filtered.length!==appState.data.properties.length?' de '+appState.data.properties.length:'');
+  cardsButton.setAttribute('aria-pressed',String(mode==='cards'));listButton.setAttribute('aria-pressed',String(mode==='list'));
+  const pageSize=24,totalPages=Math.max(1,Math.ceil(filtered.length/pageSize));
+  page=Math.max(0,Math.min(page,totalPages-1));const rows=filtered.slice(page*pageSize,(page+1)*pageSize);
+  pager.replaceChildren();
+  if(totalPages>1){const prev=button('Anterior','secondary',()=>{page--;draw();holder.scrollIntoView({block:'start'});});
+   const next=button('Próxima','secondary',()=>{page++;draw();holder.scrollIntoView({block:'start'});});
+   prev.disabled=page===0;next.disabled=page===totalPages-1;pager.append(prev,el('span','','Página '+(page+1)+' de '+totalPages),next);}
+  if(mode==='list'){
+   holder.replaceChildren(rowsTable(['Imóvel','Tipo','Finalidade','Localização','Preço','Situação','Site','Ações'],rows,p=>[
+    p.title,types[p.property_type],purposeLabel(p),[p.neighborhood,p.city].filter(Boolean).join(' · '),
+    prices(p).map(([label,value])=>[label,value].filter(Boolean).join(': ')).join(' / '),
+    {status:statuses[p.status]||p.status,ok:p.status==='available'},{status:p.published?'Publicado':'Oculto',ok:p.published},writable?{actions:actions(p)}:'—'],term ? 'search' : 'properties'));
+   if(!rows.length&&hasFilters&&!term)holder.replaceChildren(rowsTable(['Imóvel'],[],()=>[],'search'));
+   return;
+  }
+  if(!rows.length){const empty=el('div','catalog-empty');empty.append(iconElement('properties','catalog-empty-icon'),el('strong','',hasFilters?'Nenhum resultado encontrado':'Nenhum imóvel cadastrado'));
+   empty.append(el('span','',hasFilters?'Altere a busca ou os filtros.':'Cadastre seu primeiro imóvel.'));
+   if(hasFilters)empty.append(button('Limpar filtros','secondary',()=>clear.click()));
+   else if(writable)empty.append(button('+ Novo imóvel','primary',()=>openForm('properties')));
+   holder.replaceChildren(empty);return;}
+  const grid=el('div','catalog-grid'),photos=new Map(),pending=[];
+  for(const item of appState.data.property_images){
+   const previous=photos.get(item.property_id);
+   if(!previous||Number(item.position)<Number(previous.position))photos.set(item.property_id,item);
+  }
+  for(const p of rows){
+   const card=el('article','catalog-card'),cover=el('div','catalog-cover'),fallback=el('div','catalog-photo-fallback');
+   fallback.append(iconElement('properties','catalog-photo-icon'),el('span','','Sem foto'));cover.append(fallback);
+   const photo=photos.get(p.id);
+   if(photo?.storage_path&&String(photo.storage_path).startsWith(appState.tenant.id+'/')){
+    const image=el('img','catalog-photo');image.alt='Foto de '+p.title;image.hidden=true;image.decoding='async';
+    fallback.lastChild.textContent='Carregando foto…';
+    image.addEventListener('load',()=>{image.hidden=false;fallback.hidden=true;},{once:true});
+    image.addEventListener('error',()=>{fallback.lastChild.textContent='Foto indisponível';},{once:true});
+    cover.append(image);pending.push({image,path:photo.storage_path,fallback});
+   }
+   const tags=el('div','catalog-tags'),state=el('span','catalog-state',statuses[p.status]||p.status||'—');
+   state.dataset.available=String(p.status==='available');tags.append(state,el('span','catalog-site',p.published?'Publicado':'Oculto'));cover.append(tags);
+   const body=el('div','catalog-body'),name=el('h2','',p.title||'Imóvel');name.title=p.title||'';
+   body.append(name,el('p','catalog-location',[p.neighborhood,p.city].filter(Boolean).join(' · ')||'Localização não informada'),el('p','catalog-type',[types[p.property_type],purposeLabel(p)].filter(Boolean).join(' · ')));
+   const priceBox=el('div','catalog-prices');for(const [label,value] of prices(p)){const line=el('div','catalog-price');if(label)line.append(el('small','',label));line.append(el('strong','',value));priceBox.append(line);}body.append(priceBox);
+   const metrics=[[p.bedrooms,'quarto','quartos'],[p.bathrooms,'banheiro','banheiros'],[p.parking_spaces,'vaga','vagas']].filter(([v])=>Number(v)>0).map(([v,singular,plural])=>v+' '+(Number(v)===1?singular:plural));
+   if(Number(p.area_m2)>0)metrics.push(p.area_m2+' m²');
+   if(metrics.length)body.append(el('p','catalog-metrics',metrics.join(' · ')));
+   card.append(cover,body);
+   if(writable){const footer=el('div','catalog-card-actions'),all=actions(p);
+    footer.append(button('Editar','secondary',all[0][1]),button('Fotos','secondary',all[1][1]),menu('Mais ações: '+p.title,all.slice(2)));card.append(footer);}
+   grid.append(card);
+  }
+  holder.replaceChildren(grid);
+  if(pending.length)queueMicrotask(async()=>{
+   try{
+    const response=await request('/functions/v1/website-media',{method:'POST',data:{slug:appState.tenant.slug,preview:true,paths:[...new Set(pending.map(x=>x.path))]}});
+    for(const {image,path,fallback} of pending){if(!image.isConnected)continue;const url=response?.urls?.[path];if(url)image.src=url;else fallback.lastChild.textContent='Foto indisponível';}
+   }catch{for(const {fallback} of pending)if(fallback.isConnected)fallback.lastChild.textContent='Foto indisponível';}
+  });
+ }
+ for(const field of [search,...fields,order])field.addEventListener(field.tagName==='SELECT'?'change':'input',()=>{page=0;draw();});
+ draw();return content;
+}
+
 function listScreen(kind){
+ if(kind==='properties')return propertyCatalogScreen();
  if(kind==='leads')return crmScreen();
  const meta={
   properties:['Imóveis','Cadastre e organize propriedades para venda e locação.'],

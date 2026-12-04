@@ -62,3 +62,41 @@ As telas existem no código, mas não se deve anunciar como homologadas sem repr
 9. Revisar valores e regras contábeis antes de comercializar.
 
 **Atenção:** fluxos financeiros fictícios devem ser realizados somente em ambiente de homologação ou transação reversível. Não inserir vendas ou pagamentos artificiais em produção.
+
+
+## Atualização da homologação em 03/12/2026 — Relatório Work e verificações adicionais
+
+O relatório do ChatGPT Work foi apresentado pelo usuário como base desta revisão. Resultados reportados:
+
+- **Imóveis:** cadastro, edição, histórico e prévia aprovados; carregamento PNG reprovado; IA bloqueada por falta de ativação.
+- **Clientes/CRM/Agenda:** fluxos de cadastros, contatos, mudança de etapa e visita aprovados; captura via site público bloqueada.
+- **Vendas:** registro de R$ 350.000,00, comissão calculada de 5% (R$ 17.500,00), estado vendido aprovado.
+- **Locações:** contrato ativo e três parcelas de R$ 1.800,00, vencendo em 10/12/2026, 10/01/2027 e 10/02/2027; notificações não testadas pelo navegador.
+- **Financeiro:** total pendente de R$ 5.400,00 aprovado; geração e confirmação de repasse não testadas no Work.
+- **Meu Site:** preview, personalização e links aprovados; publicação reprovada no relato; formulário público bloqueado.
+- **Dashboard/Corretores/Documentos/Configurações:** operações descritas como aprovadas; permissões com contas distintas ainda não homologadas.
+- **Relatórios:** totalizações de vendas e funil aprovadas; indicador de locações reprovado.
+- **Mobile/desempenho/acessibilidade:** não testados integralmente.
+
+### Causas verificadas e correções feitas em código
+1. **Foto PNG:** o arquivo existe em storage.objects como image/png e na tabela de fotos; o gateway autoriza a foto de imóvel vendido na prévia privada. O CSP do painel, entretanto, bloqueava imagens da URL assinada do Supabase e URLs locais blob:. Ajustado em public/painel/index.html para permitir exclusivamente o domínio do projeto Supabase, além de blob:. Mensagem visível adicionada se houver falha de mídia. **Ainda falta retestar no navegador com frontend atualizado publicado.**
+2. **Publicação:** tenant_websites do ambiente teste tinha nome, logo, banner e um imóvel disponível marcado para o catálogo, mas **WhatsApp vazio**. A validação da aplicação e do gatilho do banco exige WhatsApp válido; não relaxar essa verificação. Implementado checklist de requisitos no painel Meu Site. Usuário deverá inserir e salvar o WhatsApp legítimo da imobiliária teste e clicar em Publicar meu site. Não houve publicação automática.
+3. **Relatórios de locações:** o indicador usava propriedades com status rented, que não corresponde ao número de contratos. Corrigido para contar contratos de locação em status active ou ended, excluindo rascunhos e cancelados.
+4. **Formulário público/CRM:** teste SQL reversível executado simulando site publicado, WhatsApp habilitado e visitante sem login (role anon). A função website_request_contact criou contato e lead de origem site, com vínculo correto. Transação revertida integralmente. **A jornada real em navegador segue bloqueada até publicação com WhatsApp legítimo.**
+
+### Testes controlados de pagamentos e alertas
+- Em transação ROLLBACK, a baixa de aluguel de **R$ 1.800,00** criou 1 repasse pendente com administração de **R$ 180,00** e valor líquido de **R$ 1.620,00** (taxa de 10%); a confirmação de repasse mudou o status para paid. Nenhuma baixa fictícia foi mantida.
+- Simulação do código de alerta com cobrança vencida gerou a mensagem esperada; disparo real e apresentação visual ainda exigem homologação.
+- Os arquivos da imobiliária teste permaneceram na sua situação anterior; nenhum anúncio ou contato fictício da simulação foi mantido.
+
+### Testes de regressão adicionados
+Arquivo: tests/qa-homologation-fixes.test.js
+Cobre CSP, contagem de locações, checklist de publicação, tratamento de falhas de imagem e requisitos de publicação.
+
+### Pendências para liberar a Frente 2
+- Publicar alterações frontend na Cloudflare e retestar foto PNG, indicador e checklist.
+- Configurar WhatsApp legítimo e publicar intencionalmente a vitrine teste.
+- Testar fluxo público: envio de formulário -> contato -> CRM -> métricas e WhatsApp.
+- Configurar a chave de OpenAI no Supabase para testar descrição IA.
+- Validar experiência em celulares reais, acessibilidade, desempenho e permissões entre duas imobiliárias/contas.
+- Homologar faturamento/repasses por UI, contratos longos e rotinas de correção/cancelamento dos registros.

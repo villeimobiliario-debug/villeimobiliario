@@ -1,4 +1,5 @@
 import {sitePath,parseSiteUrl,seoMeta} from '../seo.js';
+import {openPhotoGallery} from './photo-gallery.js';
 import {config} from '../config.js';
 const root=document.getElementById('site');
 const params=new URLSearchParams(location.search);
@@ -244,9 +245,18 @@ function render(data){
  const floating=floatingWhatsApp(contactLink);
  if(floating){root.append(floating);footer.classList.add('has-floating-whatsapp');}
 }
+function photoGalleryTrigger(p,photos,index,alt){
+ const trigger=$('button','photo-expand-trigger');trigger.type='button';trigger.setAttribute('aria-label','Ampliar fotos de '+p.title);
+ const picture=img(photos[index],alt),hint=$('span','photo-expand-hint');
+ hint.setAttribute('aria-hidden','true');hint.innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg>';
+ trigger.append(picture,hint);
+ picture.addEventListener('error',()=>picture.replaceWith($('span','property-noimg','⌂')),{once:true});
+ trigger.addEventListener('click',()=>openPhotoGallery({photos,title:p.title,index,trigger}));
+ return trigger;
+}
 function card(p,site){
- const card=$('article','property-card'),media=$('div','property-media'),src=photoUrl(p.photos?.[0]);
- if(src){const picture=img(src,[p.title,p.neighborhood,p.city].filter(Boolean).join(' — '));picture.addEventListener('error',()=>picture.replaceWith($('span','property-noimg','⌂')),{once:true});media.append(picture);}else media.append($('span','property-noimg','⌂'));
+ const card=$('article','property-card'),media=$('div','property-media'),photos=(p.photos||[]).map(photoUrl).filter(Boolean);
+ if(photos.length){const trigger=photoGalleryTrigger(p,photos,0,[p.title,p.neighborhood,p.city].filter(Boolean).join(' — '));media.append(trigger);}else media.append($('span','property-noimg','⌂'));
  media.append($('span','purpose-badge',purposes[p.purpose]||'Imóvel'));card.append(media);
  const body=$('div','property-info');body.append($('span','location',(p.neighborhood?p.neighborhood+', ':'')+(p.city||'')),$('h3','',p.title||'Imóvel'));
  const features=$('div','feature-line');
@@ -290,9 +300,9 @@ function details(p,site){
  const close=$('button','modal-close','×');close.type='button';close.setAttribute('aria-label','Fechar detalhes do imóvel');
  const dismiss=()=>overlay.remove();close.addEventListener('click',dismiss);overlay.addEventListener('click',e=>{if(e.target===overlay)dismiss();});
  const imagePanel=$('div','modal-image'),photos=(p.photos||[]).map(photoUrl).filter(Boolean);
- const showPhoto=src=>{imagePanel.replaceChildren();if(src)imagePanel.append(img(src,'Foto de '+p.title));else imagePanel.append($('span','property-noimg','⌂'));};
- showPhoto(photos[0]);modal.append(close,imagePanel);
- if(photos.length>1){const thumbs=$('div','more-photos');photos.forEach((src,i)=>{const thumb=$('button',i===0?'selected':'');thumb.type='button';thumb.setAttribute('aria-label','Ver foto '+(i+1));thumb.append(img(src,p.title+' — foto '+(i+1)));thumb.addEventListener('click',()=>{showPhoto(src);thumbs.querySelectorAll('button').forEach(x=>x.classList.toggle('selected',x===thumb));});thumbs.append(thumb);});modal.append(thumbs);}
+ const showPhoto=index=>{imagePanel.replaceChildren();if(photos[index])imagePanel.append(photoGalleryTrigger(p,photos,index,'Foto de '+p.title));else imagePanel.append($('span','property-noimg','⌂'));};
+ showPhoto(0);modal.append(close,imagePanel);
+ if(photos.length>1){const thumbs=$('div','more-photos');photos.forEach((src,i)=>{const thumb=$('button',i===0?'selected':'');thumb.type='button';thumb.setAttribute('aria-label','Ampliar foto '+(i+1));thumb.append(img(src,p.title+' — foto '+(i+1)));thumb.addEventListener('click',()=>{showPhoto(i);thumbs.querySelectorAll('button').forEach(x=>x.classList.toggle('selected',x===thumb));openPhotoGallery({photos,title:p.title,index:i,trigger:thumb});});thumbs.append(thumb);});modal.append(thumbs);}
  const body=$('div','modal-body');body.append($('span','eyebrow',purposes[p.purpose]||'IMÓVEL'),$('h2','',p.title),$('p','',p.city+(p.neighborhood?', '+p.neighborhood:'')));
  const meta=$('div','detail-meta');for(const [v,label] of [[p.bedrooms,'quartos'],[p.bathrooms,'banheiros'],[p.parking,'vagas'],[p.area,'m²']])if(Number(v)>0)meta.append($('span','',v+' '+label));
  body.append(meta,$('p','',p.description||'Fale com nossa equipe para conhecer mais detalhes.'));

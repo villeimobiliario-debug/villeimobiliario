@@ -698,6 +698,13 @@ function propertyPhotoSelector(property){
  const input=document.createElement('input');input.type='file';input.accept='image/jpeg,image/png,image/webp';input.multiple=true;
  input.disabled=available===0;input.setAttribute('aria-label','Selecionar fotos do imóvel');
  control.append(input);section.append(control);
+ const cameraLabel=el('label','property-camera-control');
+ cameraLabel.append(el('span','','Tirar foto com a câmera'));
+ const camera=document.createElement('input');
+ camera.type='file';camera.accept='image/*';camera.capture='environment';
+ camera.setAttribute('aria-label','Fotografar imóvel com a câmera do celular');
+ camera.disabled=available===0;
+ cameraLabel.append(camera);section.append(cameraLabel);
  const previews=el('div','property-upload-previews'),message=el('div','property-upload-message');
  message.setAttribute('role','status');section.append(previews,message);
  let selected=[];const urls=new Map();
@@ -706,6 +713,7 @@ function propertyPhotoSelector(property){
   previews.replaceChildren();
   count.textContent=(existing+selected.length)+' de 12';
   input.disabled=selected.length>=available;
+  camera.disabled=selected.length>=available;
   for(const [index,file] of selected.entries()){
    const cell=el('div','property-upload-preview');
    const image=el('img');image.alt='Prévia da foto '+(index+1);
@@ -718,17 +726,20 @@ function propertyPhotoSelector(property){
   if(!selected.length&&existing>0)previews.append(el('small','property-existing-hint',existing+' foto(s) cadastrada(s). Para excluí-las, use “Fotos” na lista de imóveis.'));
   control.classList.toggle('is-disabled',selected.length>=available||available===0);
  }
- input.addEventListener('change',()=>{
+ const queueFiles=fileList=>{
   let rejected=0;
-  for(const file of Array.from(input.files||[])){
+  for(const file of Array.from(fileList||[])){
    if(selected.length>=available){rejected++;continue;}
    if(!['image/jpeg','image/png','image/webp'].includes(file.type)||!file.size||file.size>7340032){rejected++;continue;}
    if(selected.some(x=>x.name===file.name&&x.size===file.size&&x.lastModified===file.lastModified))continue;
    selected.push(file);
   }
-  input.value='';message.textContent=rejected?'Algumas fotos não foram adicionadas. Verifique o limite de 12 fotos e de 7 MB por arquivo.':'';
+  input.value='';camera.value='';
+  message.textContent=rejected?'Algumas fotos não foram adicionadas. Verifique o limite de 12 fotos e de 7 MB por arquivo.':'';
   paint();
- });
+ };
+ input.addEventListener('change',()=>queueFiles(input.files));
+ camera.addEventListener('change',()=>queueFiles(camera.files));
  paint();
  return {node:section,selected:()=>selected.slice(),setMessage:text=>{message.textContent=text;},
   dispose:()=>{for(const file of selected)clearUrl(file);}};

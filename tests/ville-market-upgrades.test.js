@@ -43,7 +43,7 @@ test('CRM mostra somente tarefas abertas em negociações ativas',()=>{
  assert.equal(crmPending(data).length,1);
 });
 test('Novo CRM, formulários e site público estão integrados',()=>{
- assert.match(panel,/import \{createCrmScreen,crmPending\} from '\.\/crm\.js'/);
+ assert.match(panel,/import \{createCrmScreen,openCrmHistory\} from '\.\/crm\.js'/);
  assert.match(panel,/import \{editContactProfile,showContactMatches\} from '\.\/matching\.js'/);
  assert.match(panel,/function crmScreen\(\)/);
  assert.match(panel,/contact_search_profiles/);
@@ -54,7 +54,7 @@ test('Novo CRM, formulários e site público estão integrados',()=>{
  assert.match(vitrine,/property-extra-link/);
  assert.match(vitrine,/virtual_tour_url/);
  assert.match(css,/\.crm-kanban/);
- assert.match(css,/\.crm-dashboard-alert/);
+ assert.match(css,/\.day-center/);
 });
 test('Banco isolado por tenant e histórico sem alteração direta',()=>{
  const migration=readFileSync(resolve(dir,'../supabase/sql/023_crm_kanban_tasks_routing.sql'),'utf8');

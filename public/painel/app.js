@@ -1,5 +1,6 @@
 import {config} from '../config.js';
 import {sitePath,seoMeta} from '../seo.js';
+import {createAgencyDocuments} from './agency-documents.js';
 import {youtubeId,filterTutorials} from '../tutorials.js';
 import {createFinancingScreen} from './financing.js';
 import {createCrmScreen,openCrmHistory} from './crm.js';
@@ -572,6 +573,7 @@ function filterPropertyCatalog(rows,filters){
  });
  return results;
 }
+function agencyDocuments(){return createAgencyDocuments({appState,el,money,day,request,types,sitePath,whatsappUrl});}
 function propertyCatalogScreen(){
  const content=el('div','property-catalog'),writable=['owner','manager'].includes(appState.member.role);
  const heading=el('div','page-title catalog-heading'),title=el('h1','','Imóveis');
@@ -616,7 +618,9 @@ function propertyCatalogScreen(){
  const purposeLabel=p=>p.purpose==='both'?'Venda e aluguel':p.purpose==='rent'?'Aluguel':'Venda';
  const priceText=(value,suffix='')=>value==null?'Sob consulta':money(value)+suffix;
  const prices=p=>p.purpose==='both'?[['Venda',priceText(p.sale_price_cents)],['Aluguel',priceText(p.rental_price_cents,'/mês')]]:p.purpose==='rent'?[['',priceText(p.rental_price_cents,'/mês')]]:[['',priceText(p.sale_price_cents)]];
- const actions=p=>[['Editar',()=>openForm('properties',p)],['Fotos',()=>propertyGallery(p)],['Histórico',()=>showHistory(p)],[p.published?'Ocultar do site':'Publicar no site',()=>togglePropertyPublish(p)]];
+ const documents=agencyDocuments();
+ const sharing=p=>[['Compartilhar imóvel',()=>documents.shareProperty(p)],['Ficha do imóvel (PDF)',()=>documents.propertySheet(p)]];
+ const actions=p=>writable?[['Editar',()=>openForm('properties',p)],['Fotos',()=>propertyGallery(p)],['Histórico',()=>showHistory(p)],[p.published?'Ocultar do site':'Publicar no site',()=>togglePropertyPublish(p)],...sharing(p)]:sharing(p);
  function draw(){
   const term=search.value.trim();
   const filtered=filterPropertyCatalog(appState.data.properties,{term,purpose:purpose.value,type:type.value,status:status.value,site:site.value,location:location.value,maxPrice:maxPrice.value,order:order.value});
@@ -634,7 +638,7 @@ function propertyCatalogScreen(){
    holder.replaceChildren(rowsTable(['Imóvel','Tipo','Finalidade','Localização','Preço','Situação','Site','Ações'],rows,p=>[
     p.title,types[p.property_type],purposeLabel(p),[p.neighborhood,p.city].filter(Boolean).join(' · '),
     prices(p).map(([label,value])=>[label,value].filter(Boolean).join(': ')).join(' / '),
-    {status:statuses[p.status]||p.status,ok:p.status==='available'},{status:p.published?'Publicado':'Oculto',ok:p.published},writable?{actions:actions(p)}:'—'],term ? 'search' : 'properties'));
+    {status:statuses[p.status]||p.status,ok:p.status==='available'},{status:p.published?'Publicado':'Oculto',ok:p.published},{actions:actions(p)}],term ? 'search' : 'properties'));
    if(!rows.length&&hasFilters&&!term)holder.replaceChildren(rowsTable(['Imóvel'],[],()=>[],'search'));
    return;
   }
@@ -668,8 +672,9 @@ function propertyCatalogScreen(){
    if(Number(p.area_m2)>0)metrics.push(p.area_m2+' m²');
    if(metrics.length)body.append(el('p','catalog-metrics',metrics.join(' · ')));
    card.append(cover,body);
-   if(writable){const footer=el('div','catalog-card-actions'),all=actions(p);
-    footer.append(button('Editar','secondary',all[0][1]),button('Fotos','secondary',all[1][1]),menu('Mais ações: '+p.title,all.slice(2)));card.append(footer);}
+   {const footer=el('div','catalog-card-actions'),all=actions(p);
+    if(writable)footer.append(button('Editar','secondary',all[0][1]),button('Fotos','secondary',all[1][1]));
+    footer.append(button('Compartilhar','secondary catalog-share',()=>documents.shareProperty(p)),menu('Mais ações: '+p.title,writable?all.slice(2):all.slice(1)));card.append(footer);}
    grid.append(card);
   }
   holder.replaceChildren(grid);
@@ -1272,7 +1277,7 @@ function rentalScreen(){
   propertyName(appState.data.rental_contracts.find(r=>r.id===c.contract_id)?.property_id),
   day(c.due_on),money(c.amount_cents),
   {status:c.status==='paid'?'Recebido':c.status==='cancelled'?'Cancelado':'A receber',ok:c.status==='paid',warn:c.status==='open'&&new Date(c.due_on)<new Date()},
-  canEdit&&c.status==='open'?{actions:[['Confirmar pagamento',()=>markChargePaid(c)]]}:'—'
+  canEdit&&c.status==='open'?{actions:[['Confirmar pagamento',()=>markChargePaid(c)]]}:canEdit&&c.status==='paid'?{actions:[['Recibo (PDF)',()=>agencyDocuments().rentReceipt(c)]]}:'—'
  ],"rentCharges"));content.append(charges);return content;
 }
 function financialEntryDialog(){
@@ -1359,7 +1364,7 @@ function financeScreen(){
  payout.append(rowsTable(['Proprietário','Bruto','Administração','Líquido','Situação','Ação'],appState.data.owner_payouts,r=>[
   contactName(r.owner_contact_id),money(r.gross_cents),money(r.administration_fee_cents),money(r.net_cents),
   {status:r.status==='paid'?'Pago':'Pendente',ok:r.status==='paid'},
-  r.status==='pending'?{actions:[['Confirmar repasse',()=>markPayoutPaid(r)]]}:'—'
+  {actions:[...(r.status==='pending'?[['Confirmar repasse',()=>markPayoutPaid(r)]]:[]),['Demonstrativo (PDF)',()=>agencyDocuments().payoutStatement(r)]]}
  ],"ownerPayouts"));content.append(payout);
  content.append(el('p','tip','Este módulo registra movimentações e repasses; não faz transferências bancárias, Pix nem conciliação automática.'));
  return content;
@@ -1397,6 +1402,8 @@ function documentsScreen(){
  content.append(sectionHeading('Documentos','Arquivos privados vinculados aos imóveis e clientes.',manager?openDocumentDialog:null));
  if(appState.feedback){content.append(el('div','notice',appState.feedback));appState.feedback='';}
  if(!manager){content.append(el('div','alert-banner','Documentos disponíveis somente para proprietários e gestores.'));return content;}
+ const shortcuts=panel('Gerar documentos','Emita documentos a partir dos registros existentes, sem digitar tudo novamente.');
+ const links=el('div','agency-doc-shortcuts');for(const [label,key] of [['Ficha de imóvel','properties'],['Recibo de aluguel','rentals'],['Demonstrativo de repasse','finance']]){const button=el('button','secondary',label);button.type='button';button.addEventListener('click',()=>switchTo(key));links.append(button);}shortcuts.append(links);content.append(shortcuts);
  const p=panel('Arquivos da imobiliária','PDF, JPG, PNG ou WEBP, até 10 MB. Acesso autenticado.');
  p.append(rowsTable(['Documento','Imóvel','Cliente','Data','Ação'],appState.data.documents,d=>[
   d.title,propertyName(d.property_id),contactName(d.contact_id),day(d.created_at),

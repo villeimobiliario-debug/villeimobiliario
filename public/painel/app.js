@@ -701,7 +701,7 @@ function propertyPhotoSelector(property){
  const cameraLabel=el('label','property-camera-control');
  cameraLabel.append(el('span','','Tirar foto com a câmera'));
  const camera=document.createElement('input');
- camera.type='file';camera.accept='image/*';camera.capture='environment';
+ camera.type='file';camera.accept='image/jpeg,image/png,image/webp';camera.setAttribute('capture','environment');
  camera.setAttribute('aria-label','Fotografar imóvel com a câmera do celular');
  camera.disabled=available===0;
  cameraLabel.append(camera);section.append(cameraLabel);

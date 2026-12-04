@@ -1209,7 +1209,7 @@ function reportsScreen(){
  const numbers=[
   ['Imóveis disponíveis',properties.filter(x=>x.status==='available').length],
   ['Vendas registradas',appState.data.property_sales.length],
-  ['Locações registradas',properties.filter(x=>x.status==='rented').length],
+  ['Locações registradas',appState.data.rental_contracts.filter(x=>x.status==='active'||x.status==='ended').length],
   ['Visitas realizadas',visits.filter(x=>x.status==='completed').length]
  ];
  for(const [title,num] of numbers){const c=el('div','stat');c.append(el('span','',title),el('strong','',num));cards.append(c);}

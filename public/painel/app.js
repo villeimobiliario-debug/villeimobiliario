@@ -1,5 +1,8 @@
 import {config} from '../config.js';
-import {createCrmScreen,crmPending} from './crm.js';
+import {createCrmScreen,openCrmHistory} from './crm.js';
+import {createDayCenter,whatsappUrl,openWhatsApp} from './workflow.js';
+import {attachPropertyAssist,findPropertyDuplicates} from './property-assist.js';
+import {openImportWizard} from './importer.js';
 import {editContactProfile,showContactMatches} from './matching.js';
 const root=document.querySelector('#app');
 const tokenKey='ville_agency_session_v1';
@@ -500,17 +503,7 @@ function dashboard(){
   card.append(bottom);cards.append(card);
  }
  content.append(cards);
- const crmTasks=crmPending(appState.data);
- const overdueTasks=crmTasks.filter(x=>x.due_at&&Date.parse(x.due_at)<Date.now());
- const overdueReturns=appState.data.leads.filter(l=>!['won','lost'].includes(l.stage)&&l.next_action_at&&Date.parse(l.next_action_at)<Date.now());
- const followup=el('section','crm-dashboard-alert');
- const copy=el('div','crm-dashboard-alert-copy');
- copy.append(el('span','eyebrow','ACOMPANHAMENTO COMERCIAL'),
-  el('h3','','Não deixe seus atendimentos pararem.'));
- copy.append(el('p','',overdueReturns.length+' retorno(s) atrasado(s) · '+overdueTasks.length+' tarefa(s) atrasada(s) · '+crmTasks.length+' tarefa(s) aberta(s).'));
- const go=el('button','secondary','Abrir funil de atendimento');
- go.type='button';go.addEventListener('click',()=>switchTo('leads'));
- followup.append(copy,go);content.append(followup);
+ content.append(createDayCenter({appState,el,contactName,propertyName,openForm,switchTo,crmContext,openCrmHistory}));
  if(canManage)content.append(dashboardTrafficWidget());
  if(appState.subscription?.status==='trial'){
   const trial=el('div','trial-strip');
@@ -577,14 +570,32 @@ function listScreen(kind){
  if(appState.feedback){content.append(el('div','notice',appState.feedback));appState.feedback='';}
  const bar=el('div','toolbar'),search=el('input','search');search.placeholder='Pesquisar registros...';search.type='search';bar.append(search);
  const refresh=el('button','secondary','Atualizar');refresh.addEventListener('click',async()=>{refresh.disabled=true;try{await reloadData();renderSection();}catch(e){appState.feedback=e.message;renderSection();}});
- bar.append(refresh);content.append(bar);
+ bar.append(refresh);
+ if((kind==='contacts'||kind==='properties')&&writable){
+  const importer=el('button','secondary','Importar planilha');
+  importer.type='button';
+  importer.addEventListener('click',()=>openImportWizard({el,appState,mutate,reloadData},kind));
+  bar.append(importer);
+ }
+ content.append(bar);
  const p=panel('Registros cadastrados','Os dados são exclusivos da sua imobiliária.'),holder=el('div');
  p.append(holder);content.append(p);
  function draw(){
   const term=search.value.trim().toLocaleLowerCase('pt-BR');
   const data=appState.data[kind].filter(r=>Object.values(r).some(v=>typeof v==='string'&&v.toLocaleLowerCase('pt-BR').includes(term)));
-  const action=r=>({actions:kind==='properties'?[['Editar',()=>openForm(kind,r)],['Histórico',()=>showHistory(r)]]:
-   kind==='contacts'?[['Editar',()=>openForm(kind,r)],['Perfil de busca',()=>editContactProfile(profileContext(),r)],['Imóveis compatíveis',()=>showContactMatches(profileContext(),r)]]:
+  const action=r=>({actions:
+   kind==='properties'?[['Editar',()=>openForm(kind,r)],['Histórico',()=>showHistory(r)]]:
+   kind==='contacts'?[['Editar',()=>openForm(kind,r)],
+    ...(whatsappUrl(r.phone)?[['WhatsApp',()=>openWhatsApp(r.phone,'Olá, '+r.full_name+'! Tudo bem?')]]:[]),
+    ['Perfil de busca',()=>editContactProfile(profileContext(),r)],
+    ['Imóveis compatíveis',()=>showContactMatches(profileContext(),r)]]:
+   kind==='visits'?[['Editar',()=>openForm(kind,r)],
+    ...(whatsappUrl(appState.data.contacts.find(c=>c.id===r.contact_id)?.phone)?[[
+     'Confirmar pelo WhatsApp',()=>{
+      const contact=appState.data.contacts.find(c=>c.id===r.contact_id);
+      openWhatsApp(contact?.phone,'Olá, '+contactName(r.contact_id)+'! Gostaria de confirmar nossa visita ao imóvel '+propertyName(r.property_id)+' no dia '+dateTime(r.scheduled_at)+'.');
+     }
+    ]]:[])]:
    [['Editar',()=>openForm(kind,r)]]});
   if(kind==='properties')holder.replaceChildren(rowsTable(['Imóvel','Tipo','Finalidade','Localização','Preço','Situação','Site','Ações'],data,r=>[
    r.title,types[r.property_type],r.purpose==='both'?'Venda e aluguel':r.purpose==='rent'?'Aluguel':'Venda',r.city,
@@ -626,6 +637,7 @@ function schema(kind,row){
   {key:'postal_code',label:'CEP',placeholder:'Somente números',max:9},
   {key:'city',label:'Cidade',required:true},
   {key:'neighborhood',label:'Bairro'},
+  {key:'address_note',label:'Endereço complementar (não publicado)',wide:true,max:250},
   {key:'sale_price',label:'Valor de venda (R$)',placeholder:'Ex.: 250000,00'},
   {key:'rental_price',label:'Aluguel mensal (R$)',placeholder:'Ex.: 1500,00'},
   {key:'condominium_fee',label:'Condomínio mensal (R$)',placeholder:'Ex.: 550,00'},
@@ -817,7 +829,7 @@ function openForm(kind,row=null){
  headline.append(heading,el('p','helper','Informações disponíveis somente para esta imobiliária.'));
  const close=el('button','close','×');close.setAttribute('aria-label','Fechar');close.type='button';
  let saving=false;
- let photoSelector=null;
+ let photoSelector=null,propertyAssist=null;
  let hasUnsavedChanges=()=>false;
  const previousFocus=document.activeElement;
  const dismiss=(force=false)=>{
@@ -831,6 +843,14 @@ function openForm(kind,row=null){
  const form=el('form'),grid=el('div','form-grid'),errors=el('div');
  const fields=schema(kind,row),defaults={property_type:'house',purpose:'sale',status:kind==='properties'?'available':'scheduled',
  bedrooms:0,bathrooms:0,parking_spaces:0,kind:'lead',stage:'new',source:'manual',priority:'normal'};
+ const optionalFields=new Set(['address_note','condominium_fee','iptu_monthly','video_url','virtual_tour_url']);
+ const details=kind==='properties'?el('details','property-more-fields wide'):null;
+ const detailGrid=kind==='properties'?el('div','form-grid property-more-grid'):null;
+ if(details){
+  const summary=el('summary','','Outros detalhes (opcionais)');
+  details.append(summary,detailGrid);
+  if(row&&[...optionalFields].some(key=>row[key]!=null&&String(row[key]).trim()!==''))details.open=true;
+ }
  for(const field of fields){
   let value=row?.[field.key]??defaults[field.key]??'';
   if(field.key==='sale_price')value=moneyInput(row?.sale_price_cents);
@@ -839,7 +859,12 @@ function openForm(kind,row=null){
   if(field.key==='iptu_monthly')value=moneyInput(row?.iptu_monthly_cents);
   if(field.key==='next_action_at'&&value)value=localDateTimeValue(value);
   if(field.key==='scheduled_at'&&value)value=localDateTimeValue(value);
-  grid.append(inputField(field,value));
+  const node=inputField(field,value);
+  if(details&&optionalFields.has(field.key))detailGrid.append(node);else grid.append(node);
+ }
+ if(details){
+  grid.append(details);
+  propertyAssist=attachPropertyAssist(grid,appState.data.properties,row?.id,el);
  }
  if(kind==='properties')photoSelector=propertyPhotoSelector(row);
  if(kind==='properties')grid.append(propertyAiDescriptionControls(form,grid,()=>saving));
@@ -883,6 +908,9 @@ function openForm(kind,row=null){
     for(const key of ['video_url','virtual_tour_url']){
      if(data[key]&&(!data[key].startsWith('https://')||data[key].length>500))throw Error('Os links de vídeo e tour virtual devem usar HTTPS.');
     }
+    const matches=findPropertyDuplicates(data,appState.data.properties,row?.id);
+    if(matches.length&&!window.confirm('Encontramos '+matches.length+' possível(is) imóvel(is) já cadastrado(s): '+matches.slice(0,2).map(x=>x.title).join(', ')+'. Deseja salvar mesmo assim?'))
+     throw Error('Cadastro pausado. Revise os imóveis semelhantes antes de continuar.');
    }
    if(kind==='leads'){
     if(!data.property_id)data.property_id=null;

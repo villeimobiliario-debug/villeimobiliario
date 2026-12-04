@@ -2,6 +2,7 @@ import {config} from '../config.js';
 import {sitePath,seoMeta} from '../seo.js';
 import {createAgencyDocuments} from './agency-documents.js';
 import {createReportExport} from './report-export.js';
+import {createContactsScreen} from './contacts.js';
 import {youtubeId,filterTutorials} from '../tutorials.js';
 import {createFinancingScreen} from './financing.js';
 import {createCrmScreen,openCrmHistory} from './crm.js';
@@ -699,6 +700,7 @@ function propertyCatalogScreen(){
 function listScreen(kind){
  if(kind==='properties')return propertyCatalogScreen();
  if(kind==='leads')return crmScreen();
+ if(kind==='contacts')return createContactsScreen({appState,el,day,dateTime,money,types,statuses,openForm,openImportWizard,mutate,reloadData,renderSection,profileContext,editContactProfile,showContactMatches,whatsappUrl,openWhatsApp,openDocument});
  const meta={
   properties:['Imóveis','Cadastre e organize propriedades para venda e locação.'],
   contacts:['Clientes e proprietários','Centralize seus contatos e relacionamentos.'],
@@ -768,12 +770,13 @@ function inputField(f,value){
  return label;
 }
 function schema(kind,row){
- const contactOptions=[['','Selecione um contato'],...appState.data.contacts.map(x=>[x.id,x.full_name])];
+ const contactOptions=[['','Selecione um contato'],...appState.data.contacts.filter(x=>!x.archived||x.id===row?.contact_id).map(x=>[x.id,x.full_name+(x.archived?' (arquivado)':'')])];
  const propertyOptions=[['','Selecione um imóvel'],...appState.data.properties.map(x=>[x.id,x.title])];
  if(kind==='properties')return [
   {key:'title',label:'Título do imóvel',required:true,wide:true},
   {key:'property_type',label:'Tipo do imóvel',kind:'select',options:Object.entries(types)},
   {key:'purpose',label:'Finalidade',kind:'select',options:[['sale','Venda'],['rent','Aluguel'],['both','Venda e aluguel']]},
+  {key:'owner_contact_id',label:'Proprietário (opcional)',kind:'select',wide:true,options:[['','Não vinculado'],...appState.data.contacts.filter(x=>(x.kind==='owner'&&!x.archived)||x.id===row?.owner_contact_id).map(x=>[x.id,x.full_name+(x.archived?' (arquivado)':'')])]},
   {key:'listing_code',label:'Código de referência',placeholder:'EX.: AP-001',max:30},
   {key:'postal_code',label:'CEP',placeholder:'Somente números',max:9},
   {key:'city',label:'Cidade',required:true},
@@ -967,8 +970,8 @@ function propertyAiDescriptionControls(form,grid,isSaving){
 
 function openForm(kind,row=null){
  if(kind==='properties'&&!['owner','manager'].includes(appState.member.role))return;
- if(kind==='leads'&&!appState.data.contacts.length){appState.feedback='Cadastre primeiro um cliente em Clientes e proprietários.';appState.section='contacts';renderSection();return;}
- if(kind==='visits'&&(!appState.data.contacts.length||!appState.data.properties.length)){
+ if(kind==='leads'&&!row&&!appState.data.contacts.some(x=>!x.archived)){appState.feedback='Cadastre primeiro um cliente em Clientes e proprietários.';appState.section='contacts';renderSection();return;}
+ if(kind==='visits'&&!row&&(!appState.data.contacts.some(x=>!x.archived)||!appState.data.properties.length)){
   appState.feedback='Para agendar uma visita, cadastre antes um cliente e um imóvel.';appState.section=appState.data.contacts.length?'properties':'contacts';renderSection();return;
  }
  const labels={properties:'imóvel',contacts:'contato',leads:'oportunidade',visits:'visita'};
@@ -1200,10 +1203,10 @@ function dialogForm(title,fields,saveLabel,onSave,description=''){
  });
  grid.querySelector('input,select,textarea')?.focus();
 }
-const contactOptions=filter=>[['','Selecione'],...appState.data.contacts.filter(filter||(()=>true)).map(x=>[x.id,x.full_name])];
+const contactOptions=filter=>[['','Selecione'],...appState.data.contacts.filter(x=>!x.archived&&(!filter||filter(x))).map(x=>[x.id,x.full_name])];
 const propertyOptions=()=>[['','Selecione'],...appState.data.properties.map(x=>[x.id,x.title])];
 function rentalContractDialog(){
- if(!appState.data.properties.length||appState.data.contacts.length<2){
+ if(!appState.data.properties.length||appState.data.contacts.filter(x=>!x.archived).length<2){
   appState.feedback='Cadastre primeiro um imóvel e pelo menos dois contatos (locatário e proprietário).';
   appState.section=appState.data.properties.length?'contacts':'properties';renderSection();return;
  }
@@ -1302,7 +1305,7 @@ function financialEntryDialog(){
 
 function saleDialog(){
  const available=appState.data.properties.filter(x=>x.status!=='sold');
- if(!available.length||!appState.data.contacts.length){
+ if(!available.length||!appState.data.contacts.some(x=>!x.archived)){
   appState.feedback='Cadastre ao menos um imóvel disponível e um comprador antes de registrar a venda.';
   appState.section=available.length?'contacts':'properties';renderSection();return;
  }

@@ -450,7 +450,6 @@ function firstAccessGuide(){
 function dashboard(){
  const content=el('div','dashboard-page');
  const summary=currentSummary(),canManage=['owner','manager'].includes(appState.member.role);
- content.append(sectionHeading('Visão geral','Acompanhe sua operação de forma simples e inteligente.'));
  const hero=el('section','dashboard-hero');
  const heroCopy=el('div','hero-copy'),chip=el('span','hero-chip');
  chip.append(iconElement('sparkle'),document.createTextNode(' SUA CENTRAL DE GESTÃO'));

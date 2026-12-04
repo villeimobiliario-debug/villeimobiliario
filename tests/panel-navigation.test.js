@@ -29,3 +29,11 @@ test('Menu lateral compacto sem identificação redundante do espaço de trabalh
  assert.match(shell,/id="nav"/);
  assert.match(shell,/id="logout"/);
 });
+
+test('Dashboard começa pelo cartão principal sem cabeçalho redundante',()=>{
+ const start=code.indexOf('function dashboard(){');
+ const dashboardStart=code.slice(start,start+1200);
+ assert.ok(start>=0);
+ assert.doesNotMatch(dashboardStart,/sectionHeading\('Visão geral'|Acompanhe sua operação de forma simples e inteligente/);
+ assert.match(dashboardStart,/dashboard-hero/);
+});

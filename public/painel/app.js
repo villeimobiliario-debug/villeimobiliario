@@ -1,6 +1,7 @@
 import {config} from '../config.js';
 import {sitePath,seoMeta} from '../seo.js';
 import {createAgencyDocuments} from './agency-documents.js';
+import {createReportExport} from './report-export.js';
 import {youtubeId,filterTutorials} from '../tutorials.js';
 import {createFinancingScreen} from './financing.js';
 import {createCrmScreen,openCrmHistory} from './crm.js';
@@ -620,7 +621,12 @@ function propertyCatalogScreen(){
  const prices=p=>p.purpose==='both'?[['Venda',priceText(p.sale_price_cents)],['Aluguel',priceText(p.rental_price_cents,'/mês')]]:p.purpose==='rent'?[['',priceText(p.rental_price_cents,'/mês')]]:[['',priceText(p.sale_price_cents)]];
  const documents=agencyDocuments();
  const sharing=p=>[['Compartilhar imóvel',()=>documents.shareProperty(p)],['Ficha do imóvel (PDF)',()=>documents.propertySheet(p)]];
- const actions=p=>writable?[['Editar',()=>openForm('properties',p)],['Fotos',()=>propertyGallery(p)],['Histórico',()=>showHistory(p)],[p.published?'Ocultar do site':'Publicar no site',()=>togglePropertyPublish(p)],...sharing(p)]:sharing(p);
+ const toggleFeatured=async(p)=>{
+  if(!writable||(!p.featured&&(!p.published||p.status!=='available')))return;
+  await asyncOperation(async()=>{const row=await mutate('properties',{featured:!p.featured},p.id);if(row.featured!==!p.featured)throw Error('O imóvel precisa estar publicado e disponível.');},p.featured?'Imóvel retirado dos destaques.':'Imóvel destacado no site.');
+ };
+ const featureAction=p=>p.featured||p.published&&p.status==='available'?[[p.featured?'Retirar destaque':'Destacar no site',()=>toggleFeatured(p)]]:[];
+ const actions=p=>writable?[['Editar',()=>openForm('properties',p)],['Fotos',()=>propertyGallery(p)],['Histórico',()=>showHistory(p)],[p.published?'Ocultar do site':'Publicar no site',()=>togglePropertyPublish(p)],...featureAction(p),...sharing(p)]:sharing(p);
  function draw(){
   const term=search.value.trim();
   const filtered=filterPropertyCatalog(appState.data.properties,{term,purpose:purpose.value,type:type.value,status:status.value,site:site.value,location:location.value,maxPrice:maxPrice.value,order:order.value});
@@ -638,7 +644,7 @@ function propertyCatalogScreen(){
    holder.replaceChildren(rowsTable(['Imóvel','Tipo','Finalidade','Localização','Preço','Situação','Site','Ações'],rows,p=>[
     p.title,types[p.property_type],purposeLabel(p),[p.neighborhood,p.city].filter(Boolean).join(' · '),
     prices(p).map(([label,value])=>[label,value].filter(Boolean).join(': ')).join(' / '),
-    {status:statuses[p.status]||p.status,ok:p.status==='available'},{status:p.published?'Publicado':'Oculto',ok:p.published},{actions:actions(p)}],term ? 'search' : 'properties'));
+    {status:statuses[p.status]||p.status,ok:p.status==='available'},{status:p.featured&&p.published&&p.status==='available'?'★ Destaque':p.published?'Publicado':'Oculto',ok:p.published},{actions:actions(p)}],term ? 'search' : 'properties'));
    if(!rows.length&&hasFilters&&!term)holder.replaceChildren(rowsTable(['Imóvel'],[],()=>[],'search'));
    return;
   }
@@ -665,6 +671,7 @@ function propertyCatalogScreen(){
    }
    const tags=el('div','catalog-tags'),state=el('span','catalog-state',statuses[p.status]||p.status||'—');
    state.dataset.available=String(p.status==='available');tags.append(state,el('span','catalog-site',p.published?'Publicado':'Oculto'));cover.append(tags);
+   if(writable||p.featured){const star=button(p.featured?'★':'☆','catalog-feature-star'+(p.featured?' is-featured':''),()=>toggleFeatured(p));star.disabled=!writable||(!p.featured&&(!p.published||p.status!=='available'));star.title=star.disabled?(p.featured?'Imóvel em destaque':'Publique um imóvel disponível para destacá-lo'):(p.featured?'Retirar destaque':'Destacar no site');star.setAttribute('aria-label',star.title);star.setAttribute('aria-pressed',String(Boolean(p.featured)));cover.append(star);}
    const body=el('div','catalog-body'),name=el('h2','',p.title||'Imóvel');name.title=p.title||'';
    body.append(name,el('p','catalog-location',[p.neighborhood,p.city].filter(Boolean).join(' · ')||'Localização não informada'),el('p','catalog-type',[types[p.property_type],purposeLabel(p)].filter(Boolean).join(' · ')));
    const priceBox=el('div','catalog-prices');for(const [label,value] of prices(p)){const line=el('div','catalog-price');if(label)line.append(el('small','',label));line.append(el('strong','',value));priceBox.append(line);}body.append(priceBox);
@@ -1466,6 +1473,7 @@ async function openDocument(doc){
 function reportsScreen(){
  const content=el('div');content.append(sectionHeading('Relatórios','Indicadores reais da operação da imobiliária.'));
  const manager=['owner','manager'].includes(appState.member.role);
+ if(manager)content.append(createReportExport({appState,el,types,statuses}));
  const properties=appState.data.properties,leads=appState.data.leads,visits=appState.data.visits;
  const cards=el('div','grid4');
  const numbers=[

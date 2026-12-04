@@ -170,7 +170,10 @@ function render(data){
  const heading=$('div','section-heading');const headingText=$('div');
  headingText.append($('h2','','Imóveis disponíveis'));
  const badge=$('span','results-badge');heading.append(headingText,badge);
- const cards=$('div','cards');inside.append(heading,cards);section.append(inside);root.append(section);
+ const featured=$('div','featured-section');featured.hidden=true;
+ const featureHeading=$('div','section-heading featured-heading');featureHeading.append($('h2','','Imóveis em destaque'));
+ const featuredCards=$('div','cards');featured.append(featureHeading,featuredCards);
+ const cards=$('div','cards');inside.append(featured,heading,cards);section.append(inside);root.append(section);
  const typeTranslation={house:'Casa',apartment:'Apartamento',land:'Terreno',commercial:'Comercial',rural:'Rural',other:'Outro'};
  const pagination=$('div','catalog-pagination');inside.append(pagination);
  const codeMap={Casa:'house',Apartamento:'apartment',Terreno:'land',Comercial:'commercial',Rural:'rural',Outro:'other'};
@@ -180,6 +183,7 @@ function render(data){
   const query=form.elements.search.value.trim().slice(0,80);
   const purpose=form.elements.purpose.value==='Comprar'?'sale':form.elements.purpose.value==='Alugar'?'rent':'';
   const type=codeMap[form.elements.type.value]||'';
+  featured.hidden=true;featuredCards.replaceChildren();heading.hidden=false;
   badge.textContent='Buscando imóveis...';
   cards.replaceChildren($('div','empty','Carregando oportunidades...'));pagination.replaceChildren();
   try{
@@ -196,7 +200,12 @@ function render(data){
      $('p','','Experimente ajustar os filtros para encontrar outras opções.'));
     cards.append(empty);
    }
-   for(const p of result.properties)cards.append(card(p,site));
+   const home=page===0&&!query&&!purpose&&!type;
+   const highlighted=home?result.properties.filter(p=>p.featured===true):[];
+   if(highlighted.length){featured.hidden=false;for(const p of highlighted)featuredCards.append(card(p,site));}
+   const regular=home?result.properties.filter(p=>p.featured!==true):result.properties;
+   for(const p of regular)cards.append(card(p,site));
+   if(highlighted.length&&!regular.length)heading.hidden=true;
    const totalPages=Math.ceil(count/12);
    if(totalPages>1){
     const prev=$('button','property-more','← Anterior'),next=$('button','property-more','Próxima →');
@@ -257,7 +266,7 @@ function photoGalleryTrigger(p,photos,index,alt){
 function card(p,site){
  const card=$('article','property-card'),media=$('div','property-media'),photos=(p.photos||[]).map(photoUrl).filter(Boolean);
  if(photos.length){const trigger=photoGalleryTrigger(p,photos,0,[p.title,p.neighborhood,p.city].filter(Boolean).join(' — '));media.append(trigger);}else media.append($('span','property-noimg','⌂'));
- media.append($('span','purpose-badge',purposes[p.purpose]||'Imóvel'));card.append(media);
+ media.append($('span','purpose-badge',purposes[p.purpose]||'Imóvel'));if(p.featured===true)media.append($('span','featured-badge','★ Destaque'));card.append(media);
  const body=$('div','property-info');body.append($('span','location',(p.neighborhood?p.neighborhood+', ':'')+(p.city||'')),$('h3','',p.title||'Imóvel'));
  const features=$('div','feature-line');
  for(const [value,label] of [[p.bedrooms,'quartos'],[p.bathrooms,'banheiros'],[p.parking,'vagas'],[p.area,'m²']])if(Number(value)>0)features.append($('span','',value+' '+label));if(features.childNodes.length)body.append(features);

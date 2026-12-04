@@ -15,8 +15,8 @@ begin
  for i in 0..239 loop
   v_month=(v_start_month+pg_catalog.make_interval(months=>i))::date;
   exit when v_month>v_end_month;
-  v_due=pg_catalog.make_date(pg_catalog.extract(year from v_month)::integer,
-   pg_catalog.extract(month from v_month)::integer,p_contract.due_day);
+  v_due=pg_catalog.make_date(extract(year from v_month)::integer,
+   extract(month from v_month)::integer,p_contract.due_day);
   if v_due>=p_contract.start_on and v_due<=p_contract.end_on then
    insert into public.rent_charges(tenant_id,contract_id,due_on,amount_cents,created_by)
    values(p_contract.tenant_id,p_contract.id,v_due,p_contract.monthly_rent_cents,p_contract.created_by)

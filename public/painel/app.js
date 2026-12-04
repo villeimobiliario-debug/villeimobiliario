@@ -3,6 +3,7 @@ import {sitePath,seoMeta} from '../seo.js';
 import {createAgencyDocuments} from './agency-documents.js';
 import {createReportExport} from './report-export.js';
 import {createContactsScreen} from './contacts.js';
+import {createAgendaScreen} from './agenda.js';
 import {youtubeId,filterTutorials} from '../tutorials.js';
 import {createFinancingScreen} from './financing.js';
 import {createCrmScreen,openCrmHistory} from './crm.js';
@@ -700,6 +701,7 @@ function propertyCatalogScreen(){
 function listScreen(kind){
  if(kind==='properties')return propertyCatalogScreen();
  if(kind==='leads')return crmScreen();
+ if(kind==='visits')return createAgendaScreen({appState,el,openForm,contactName,propertyName,statuses,openWhatsApp,whatsappUrl,dateTime,openCrmHistory,crmContext});
  if(kind==='contacts')return createContactsScreen({appState,el,day,dateTime,money,types,statuses,openForm,openImportWizard,mutate,reloadData,renderSection,profileContext,editContactProfile,showContactMatches,whatsappUrl,openWhatsApp,openDocument});
  const meta={
   properties:['Imóveis','Cadastre e organize propriedades para venda e locação.'],
@@ -968,11 +970,11 @@ function propertyAiDescriptionControls(form,grid,isSaving){
  return tools;
 }
 
-function openForm(kind,row=null){
+function openForm(kind,row=null,prefill={}){
  if(kind==='properties'&&!['owner','manager'].includes(appState.member.role))return;
  if(kind==='leads'&&!row&&!appState.data.contacts.some(x=>!x.archived)){appState.feedback='Cadastre primeiro um cliente em Clientes e proprietários.';appState.section='contacts';renderSection();return;}
  if(kind==='visits'&&!row&&(!appState.data.contacts.some(x=>!x.archived)||!appState.data.properties.length)){
-  appState.feedback='Para agendar uma visita, cadastre antes um cliente e um imóvel.';appState.section=appState.data.contacts.length?'properties':'contacts';renderSection();return;
+  appState.feedback='Para agendar uma visita, cadastre antes um cliente e um imóvel.';appState.section=appState.data.contacts.some(x=>!x.archived)?'properties':'contacts';renderSection();return;
  }
  const labels={properties:'imóvel',contacts:'contato',leads:'oportunidade',visits:'visita'};
  const overlay=el('div','overlay'),dialog=el('div','dialog');
@@ -1007,7 +1009,7 @@ function openForm(kind,row=null){
   if(row&&[...optionalFields].some(key=>row[key]!=null&&String(row[key]).trim()!==''))details.open=true;
  }
  for(const field of fields){
-  let value=row?.[field.key]??defaults[field.key]??'';
+  let value=row?.[field.key]??(kind==='visits'&&!row&&field.key==='scheduled_at'?prefill.scheduled_at:undefined)??defaults[field.key]??'';
   if(field.key==='sale_price')value=moneyInput(row?.sale_price_cents);
   if(field.key==='rental_price')value=moneyInput(row?.rental_price_cents);
   if(field.key==='condominium_fee')value=moneyInput(row?.condominium_fee_cents);
